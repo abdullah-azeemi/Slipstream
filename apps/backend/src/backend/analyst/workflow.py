@@ -11,7 +11,7 @@ import time
 
 from backend.analyst import checker
 from backend.analyst.client import AnalystLLMError, ChatClient, Reply
-from backend.analyst.digest import race_digest
+from backend.analyst.digest import asked_lap, race_digest
 from backend.analyst.facts import Facts, PreCall, gather_facts, preload_calls
 from backend.analyst.loop import AnalystResult, Emit, run_analyst
 from backend.analyst.prepare import Plan, prepare
@@ -22,14 +22,15 @@ NEED_AGENT = "NEED_AGENT"
 ANSWER_PROMPT = f"""You are Pitwall, an F1 analyst. Answer the question using only the FACTS.
 Be short: the answer first, then one line of evidence. Copy numbers exactly.
 Reply with exactly {NEED_AGENT} and nothing else only when the FACTS do not contain
-what is asked."""
+what is asked. To compare two drivers on a lap, give each one's position, lap time and
+tyre."""
 
 # The method for each kind of question, so the agent does not have to work it out.
 RECIPES = {
     "strategy": "Use pit_summary({'CODE': laps, ...}, total_laps) for pit losses. Take gaps and traffic from race_summary.",
     "tyres": "Use degradation_by_stint(laps, total_laps) on each driver's laps and report StintDeg.issues. Publish degradation_chart(laps, total_laps).",
     "telemetry": "Call load_telemetry for every driver and lap you need in ONE turn, then use lateral_peak or longitudinal_g in one script.",
-    "compare": "Compare the same laps for both drivers in one script. Use clean_laps and fuel_correct for pace. Load telemetry only if corners or speed are asked.",
+    "compare": "Compare the same laps for both drivers in one script and report the real lap times. Use clean_laps and fuel_correct only if stint pace is asked. Load telemetry only if corners or speed are asked.",
     "what_if": "Start from the actual race and measured pit loss. Label the result as a scenario and list its assumptions.",
 }
 
@@ -126,6 +127,15 @@ def _record_preload(record: _Recorder, calls: list[PreCall]) -> None:
         )
 
 
+def _one_call_may_do(question: str, plan: Plan) -> bool:
+    """Whether the selected facts are likely enough to answer without the agent."""
+    # "unknown" is often an easy question the plan could not label, so try it too.
+    if plan.category in ("result", "unknown"):
+        return True
+    two = len(plan.drivers) == 2
+    return plan.category == "compare" and two and asked_lap(question) is not None
+
+
 def _answer_from_facts(
     question: str, plan: Plan, facts: Facts, toolbox: ToolBox, llm: ChatClient
 ) -> str | None:
@@ -201,8 +211,7 @@ def run_workflow(
     facts = gather_facts(plan, toolbox, preload=False)
     if facts.missing:
         return finish(facts.missing, refused=True)
-    # "unknown" is often an easy question the plan could not label, so try it too.
-    if plan.category in ("result", "unknown"):
+    if _one_call_may_do(question, plan):
         answer = _answer_from_facts(question, plan, facts, toolbox, traced)
         if answer is not None:
             return finish(answer)

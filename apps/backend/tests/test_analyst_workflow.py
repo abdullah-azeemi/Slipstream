@@ -107,6 +107,25 @@ def test_failed_loader_is_not_reported_as_done():
     assert workflow.agent_guidance("unknown", [failed]) == ""
 
 
+@pytest.mark.parametrize(
+    ("question", "drivers", "direct"),
+    [
+        ("Compare them on lap 38.", '["Hamilton", "Russell"]', True),
+        ("Compare them over the race.", '["Hamilton", "Russell"]', False),
+        ("Compare Hamilton on lap 38.", '["Hamilton"]', False),
+    ],
+)
+def test_only_a_two_driver_lap_comparison_tries_one_call(question, drivers, direct):
+    plan = PLAN.replace('"result"', f'"compare", "drivers": {drivers}')
+    llm = (
+        ScriptedLLM(plan, "From the facts.", AGENT)
+        if direct
+        else ScriptedLLM(plan, AGENT)
+    )
+    result = workflow.run_workflow(question, llm=llm, toolbox=None)
+    assert result.answer == ("From the facts." if direct else "From the agent.")
+
+
 def test_missing_data_refuses_without_the_agent(facts):
     facts.missing = "No lap data is stored."
     result = run(ScriptedLLM(PLAN))
