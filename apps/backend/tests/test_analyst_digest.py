@@ -86,6 +86,28 @@ def test_digest_compares_two_drivers_on_one_lap(box):
     ) in digest
 
 
+def test_a_lap_without_a_position_still_reports_time_and_tyre(box, db_engine):
+    with db_engine.begin() as conn:
+        conn.execute(
+            text(
+                "UPDATE lap_times SET position = NULL "
+                "WHERE session_key = :sk AND driver_number = 44 AND lap_number = 1"
+            ),
+            {"sk": SK},
+        )
+    plan = Plan("compare", 2026, "Digest", "R", ("Hamilton", "Russell"))
+    digest = race_digest("Compare them on lap 1.", plan, SESSION, box)
+    assert "Lewis Hamilton (HAM) lap time 96.000 s, on SOFT tyres." in digest
+    assert "was 1.000 s quicker than" in digest
+
+
+def test_a_huge_lap_number_is_ignored(box):
+    plan = Plan("compare", 2026, "Digest", "R", ("Hamilton", "Russell"))
+    digest = race_digest("Compare them on lap 1000000000000.", plan, SESSION, box)
+    assert "behind" not in digest
+    assert "Lap 1000000000000:" not in digest
+
+
 def test_digest_computes_the_gap_between_two_drivers(box):
     plan = Plan("result", 2026, "Digest", "R", ("Hamilton", "Russell"))
     digest = race_digest("What was the gap at the end?", plan, SESSION, box)

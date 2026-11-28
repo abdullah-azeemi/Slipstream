@@ -56,6 +56,9 @@ def _driver_lines(row: dict, name: str, own: list[dict]) -> list[str]:
 def _elapsed(own: list[dict], number: int) -> float | None:
     """Race time at the end of a lap, or None when any lap up to it has no time."""
     times = {lap["lap_number"]: lap.get("lap_time_ms") for lap in own}
+    # the number comes from the question: never build a list longer than the race
+    if number > max(times, default=0):
+        return None
     wanted = [times.get(n) for n in range(1, number + 1)]
     return None if not wanted or None in wanted else sum(wanted) / 1000
 
@@ -88,21 +91,28 @@ def _track_status_line(leader_laps: list[dict]) -> str:
 
 def _lap_lines(number: int, laps: list[dict], asked: list, names: dict) -> list[str]:
     """The leader on one lap, and what each asked driver did on it."""
-    at = sorted(
-        (lap for lap in laps if lap["lap_number"] == number and lap.get("position")),
-        key=lambda lap: lap["position"],
+    at = [lap for lap in laps if lap["lap_number"] == number]
+    lines = [
+        f"Leader on lap {number}: {names[lap['driver_number']]}."
+        for lap in at
+        if lap.get("position") == 1
+    ]
+    # a lap with no position still has a time and a tyre worth reporting
+    mine = sorted(
+        (lap for lap in at if lap["driver_number"] in asked),
+        key=lambda lap: lap.get("position") or 99,
     )
-    lines = []
-    if at and at[0]["position"] == 1:
-        lines.append(f"Leader on lap {number}: {names[at[0]['driver_number']]}.")
-    mine = [lap for lap in at if lap["driver_number"] in asked]
     for lap in mine:
-        line = f"Lap {number}: {names[lap['driver_number']]} was P{lap['position']}"
+        facts = []
+        if lap.get("position"):
+            facts.append(f"was P{lap['position']}")
         if lap.get("lap_time_ms"):
-            line += f", lap time {lap['lap_time_ms'] / 1000:.3f} s"
+            facts.append(f"lap time {lap['lap_time_ms'] / 1000:.3f} s")
         if lap.get("compound"):
-            line += f", on {lap['compound']} tyres"
-        lines.append(line + ".")
+            facts.append(f"on {lap['compound']} tyres")
+        if facts:
+            who = names[lap["driver_number"]]
+            lines.append(f"Lap {number}: {who} {', '.join(facts)}.")
     timed = sorted(
         (lap for lap in mine if lap.get("lap_time_ms")),
         key=lambda lap: lap["lap_time_ms"],

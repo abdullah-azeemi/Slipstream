@@ -117,6 +117,25 @@ def test_data_warnings_become_events_and_reach_the_agent(monkeypatch):
     assert "HAM: too noisy" in llm.seen[-1][0]["content"]
 
 
+def test_only_the_calls_that_worked_are_listed_as_done():
+    worked = PreCall("load_laps", {"driver": "Hamilton"}, ToolOutput("ok"))
+    failed = PreCall("load_laps", {"driver": "Russell"}, ToolOutput("no", ok=False))
+    guidance = workflow.agent_guidance("unknown", [worked, failed])
+    assert "load_laps(driver=Hamilton)" in guidance
+    assert "Russell" not in guidance
+
+
+def test_a_failing_data_check_does_not_stop_the_run(monkeypatch):
+    def broken(*args):
+        raise RuntimeError("database went away")
+
+    monkeypatch.setattr(workflow, "race_warnings", broken)
+    result = run(ScriptedLLM(PLAN.replace('"result"', '"tyres"'), AGENT))
+    assert result.answer == "From the agent."
+    codes = [e["code"] for e in result.events if e["type"] == "warning"]
+    assert codes == ["checks_unavailable"]
+
+
 def test_failed_loader_is_not_reported_as_done():
     failed = PreCall("race_summary", {}, ToolOutput("no lap data", ok=False))
     assert workflow.agent_guidance("unknown", [failed]) == ""

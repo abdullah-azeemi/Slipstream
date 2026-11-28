@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import time
 
+import structlog
+
 from backend.analyst import checker
 from backend.analyst.checks import race_warnings
 from backend.analyst.client import AnalystLLMError, ChatClient, Reply
@@ -17,6 +19,8 @@ from backend.analyst.facts import Facts, PreCall, gather_facts, preload_calls
 from backend.analyst.loop import AnalystResult, Emit, run_analyst
 from backend.analyst.prepare import Plan, prepare
 from backend.analyst.tools import ToolBox, describe_call
+
+log = structlog.get_logger()
 
 NEED_AGENT = "NEED_AGENT"
 
@@ -40,12 +44,16 @@ def agent_guidance(
     category: str, calls: list[PreCall], warnings: list[dict] | None = None
 ) -> str:
     parts = []
-    done = [call.tool for call in calls if call.output.ok]
+    done = [
+        f"{call.tool}({', '.join(f'{k}={v}' for k, v in call.args.items())})"
+        for call in calls
+        if call.output.ok
+    ]
     if done:
         parts.append(
-            f"ALREADY DONE: the session is found and these tools ran: {', '.join(done)}. "
+            f"ALREADY DONE: the session is found and these calls ran: {'; '.join(done)}. "
             "Their results follow the question and their files are in /data. Do not call "
-            "find_sessions or repeat them."
+            "find_sessions or repeat these exact calls. A failed call may be retried."
         )
     if category in RECIPES:
         parts.append(f"METHOD: {RECIPES[category]}")
@@ -225,7 +233,20 @@ def run_workflow(
 
     calls = preload_calls(plan, facts.session, toolbox) if facts.session else []
     _record_preload(record, calls)
-    warnings = race_warnings(plan, facts.session, toolbox) if facts.session else []
+    warnings: list[dict] = []
+    try:
+        if facts.session:
+            warnings = race_warnings(plan, facts.session, toolbox)
+    except Exception as exc:  # extra checks must not cost the user the answer
+        log.warning("analyst.checks_failed", error=str(exc))
+        record(
+            "warning",
+            source="data_check",
+            round=0,
+            severity="warning",
+            code="checks_unavailable",
+            message="The data checks could not run for this question",
+        )
     for warning in warnings:
         record("warning", source="data_check", round=0, **warning)
 
