@@ -6,7 +6,7 @@ import json
 from collections import Counter
 from collections.abc import Callable
 from contextlib import AbstractContextManager
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from typing import Any
 
 from sqlalchemy import text
@@ -55,6 +55,7 @@ class ToolOutput:
     title: str = ""  # short card title for the UI
     preview: str = ""  # code or table excerpt shown on the card
     charts: list[dict] = field(default_factory=list)
+    warnings: list[dict] = field(default_factory=list)  # {severity, code, message}
 
 
 def _clip(s: str) -> str:
@@ -371,6 +372,12 @@ class ToolBox:
             summary,
             title=f"Telemetry · {driver} L{lap}",
             preview=f"{len(samples)} samples",
+            # this data never has throttle, so that note is not news
+            warnings=[
+                {**asdict(i), "message": f"{driver} lap {lap}: {i.message}"}
+                for i in issues
+                if i.code != "throttle_missing"
+            ],
         )
 
     def _load_context(self, session_key: int) -> ToolOutput:

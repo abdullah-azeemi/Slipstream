@@ -70,9 +70,42 @@ def test_digest_states_the_facts_for_the_asked_driver(box):
     assert "Fastest lap of the race: George Russell (RUS), 95.000 s on lap 1." in digest
     assert "Lewis Hamilton (HAM) fastest lap: 95.500 s on lap 2." in digest
     assert "Leader on lap 1: George Russell (RUS)." in digest
-    assert "Lap 1: Lewis Hamilton (HAM) was P2, lap time 96.000 s." in digest
+    assert (
+        "Lap 1: Lewis Hamilton (HAM) was P2, lap time 96.000 s, on SOFT tyres."
+    ) in digest
     assert "George Russell (RUS) tyres" not in digest  # not asked about
     assert "behind" not in digest  # a gap needs two drivers
+
+
+def test_digest_compares_two_drivers_on_one_lap(box):
+    plan = Plan("compare", 2026, "Digest", "R", ("Hamilton", "Russell"))
+    digest = race_digest("Compare them on lap 1.", plan, SESSION, box)
+    assert (
+        "On lap 1 alone, George Russell (RUS) was 1.000 s quicker than "
+        "Lewis Hamilton (HAM)."
+    ) in digest
+
+
+def test_a_lap_without_a_position_still_reports_time_and_tyre(box, db_engine):
+    with db_engine.begin() as conn:
+        conn.execute(
+            text(
+                "UPDATE lap_times SET position = NULL "
+                "WHERE session_key = :sk AND driver_number = 44 AND lap_number = 1"
+            ),
+            {"sk": SK},
+        )
+    plan = Plan("compare", 2026, "Digest", "R", ("Hamilton", "Russell"))
+    digest = race_digest("Compare them on lap 1.", plan, SESSION, box)
+    assert "Lewis Hamilton (HAM) lap time 96.000 s, on SOFT tyres." in digest
+    assert "was 1.000 s quicker than" in digest
+
+
+def test_a_huge_lap_number_is_ignored(box):
+    plan = Plan("compare", 2026, "Digest", "R", ("Hamilton", "Russell"))
+    digest = race_digest("Compare them on lap 1000000000000.", plan, SESSION, box)
+    assert "behind" not in digest
+    assert "Lap 1000000000000:" not in digest
 
 
 def test_digest_computes_the_gap_between_two_drivers(box):

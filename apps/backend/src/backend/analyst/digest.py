@@ -19,6 +19,12 @@ _STATUS = {"4": "Safety car", "6": "Virtual safety car", "5": "Red flag"}
 _ASKED_LAP = re.compile(r"\blap (\d+)\b", re.I)
 
 
+def asked_lap(question: str) -> int | None:
+    """The lap number the question names, if any."""
+    match = _ASKED_LAP.search(question)
+    return int(match[1]) if match else None
+
+
 def _fastest(laps: list[dict]) -> dict | None:
     timed = [lap for lap in laps if lap.get("lap_time_ms") and not lap.get("deleted")]
     return min(timed, key=lambda lap: lap["lap_time_ms"], default=None)
@@ -50,6 +56,9 @@ def _driver_lines(row: dict, name: str, own: list[dict]) -> list[str]:
 def _elapsed(own: list[dict], number: int) -> float | None:
     """Race time at the end of a lap, or None when any lap up to it has no time."""
     times = {lap["lap_number"]: lap.get("lap_time_ms") for lap in own}
+    # the number comes from the question: never build a list longer than the race
+    if number > max(times, default=0):
+        return None
     wanted = [times.get(n) for n in range(1, number + 1)]
     return None if not wanted or None in wanted else sum(wanted) / 1000
 
@@ -78,6 +87,44 @@ def _track_status_line(leader_laps: list[dict]) -> str:
         if on:
             found.append(f"{label} on laps {', '.join(map(str, on))}")
     return "Interruptions: " + ("; ".join(found) if found else "none recorded") + "."
+
+
+def _lap_lines(number: int, laps: list[dict], asked: list, names: dict) -> list[str]:
+    """The leader on one lap, and what each asked driver did on it."""
+    at = [lap for lap in laps if lap["lap_number"] == number]
+    lines = [
+        f"Leader on lap {number}: {names[lap['driver_number']]}."
+        for lap in at
+        if lap.get("position") == 1
+    ]
+    # a lap with no position still has a time and a tyre worth reporting
+    mine = sorted(
+        (lap for lap in at if lap["driver_number"] in asked),
+        key=lambda lap: lap.get("position") or 99,
+    )
+    for lap in mine:
+        facts = []
+        if lap.get("position"):
+            facts.append(f"was P{lap['position']}")
+        if lap.get("lap_time_ms"):
+            facts.append(f"lap time {lap['lap_time_ms'] / 1000:.3f} s")
+        if lap.get("compound"):
+            facts.append(f"on {lap['compound']} tyres")
+        if facts:
+            who = names[lap["driver_number"]]
+            lines.append(f"Lap {number}: {who} {', '.join(facts)}.")
+    timed = sorted(
+        (lap for lap in mine if lap.get("lap_time_ms")),
+        key=lambda lap: lap["lap_time_ms"],
+    )
+    if len(timed) == 2:
+        fast, slow = timed
+        lines.append(
+            f"On lap {number} alone, {names[fast['driver_number']]} was "
+            f"{(slow['lap_time_ms'] - fast['lap_time_ms']) / 1000:.3f} s quicker than "
+            f"{names[slow['driver_number']]}."
+        )
+    return lines
 
 
 def race_digest(question: str, plan: Plan, session: dict, toolbox: ToolBox) -> str:
@@ -127,10 +174,10 @@ def race_digest(question: str, plan: Plan, session: dict, toolbox: ToolBox) -> s
     named = list(dict.fromkeys(n for n in asked if n in own))
     for number in named:
         lines += _driver_lines(rows[codes[number]], names[number], own[number])
+    lap_asked = asked_lap(question)
     if len(named) == 2:
-        asked_lap = _ASKED_LAP.search(question)
         both = min(max(lap["lap_number"] for lap in own[n]) for n in named)
-        at_lap = int(asked_lap[1]) if asked_lap else both
+        at_lap = both if lap_asked is None else lap_asked
         if gap := _gap_line(*named, at_lap, own, names):
             lines.append(gap)
     lines.append(_track_status_line(own[order[0]]))
@@ -141,27 +188,6 @@ def race_digest(question: str, plan: Plan, session: dict, toolbox: ToolBox) -> s
             f"temperature {float(track):.2f} °C. "
             + ("Rain was recorded." if rain else "No rain was recorded.")
         )
-    if match := _ASKED_LAP.search(question):
-        number = int(match[1])
-        at = sorted(
-            (
-                lap
-                for lap in laps
-                if lap["lap_number"] == number and lap.get("position")
-            ),
-            key=lambda lap: lap["position"],
-        )
-        if at and at[0]["position"] == 1:
-            lines.append(f"Leader on lap {number}: {names[at[0]['driver_number']]}.")
-        for lap in at:
-            if lap["driver_number"] in asked:
-                time = (
-                    f", lap time {lap['lap_time_ms'] / 1000:.3f} s"
-                    if lap.get("lap_time_ms")
-                    else ""
-                )
-                lines.append(
-                    f"Lap {number}: {names[lap['driver_number']]} was "
-                    f"P{lap['position']}{time}."
-                )
+    if lap_asked is not None:
+        lines += _lap_lines(lap_asked, laps, asked, names)
     return "\n".join(lines)

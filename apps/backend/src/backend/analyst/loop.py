@@ -12,6 +12,7 @@ EVENT TYPES (all carry seq and t_ms):
   tool_start{round,call_id,tool,args,title,preview}
   tool_end{round,call_id,ok,duration_ms,summary,output,title,preview}
   chart{round,call_id,title,option}  final{markdown,cost_usd,steps,refused}  error{message}
+  warning{source,severity,code,message} (round and call_id when a tool raised it)
 """
 
 from __future__ import annotations
@@ -27,6 +28,7 @@ from backend.analyst import checker
 from backend.analyst.client import AnalystLLMError, ChatClient, Reply
 from backend.analyst.prompt import SYSTEM_PROMPT
 from backend.analyst.tools import TOOL_SCHEMAS, ToolBox, describe_call, parse_args
+from backend.analyst.facts import PreCall
 
 Emit = Callable[[dict], None]
 # Extension point: return feedback text to make the model revise, or None to accept.
@@ -75,6 +77,29 @@ def _assistant_message(reply: Reply) -> dict:
     return message
 
 
+def _preload_messages(calls: list[PreCall]) -> list[dict]:
+    """Calls that code already made, shown to the model as if it had made them."""
+    if not calls:
+        return []
+    asked = {
+        "role": "assistant",
+        "content": None,
+        "tool_calls": [
+            {
+                "id": f"pre-{n}",
+                "type": "function",
+                "function": {"name": c.tool, "arguments": json.dumps(c.args)},
+            }
+            for n, c in enumerate(calls)
+        ],
+    }
+    results = [
+        {"role": "tool", "tool_call_id": f"pre-{n}", "content": c.output.text}
+        for n, c in enumerate(calls)
+    ]
+    return [asked, *results]
+
+
 def _partial_answer(messages: list[dict]) -> str:
     """When no conclusion was written, show the latest results instead of nothing."""
     results = [
@@ -104,6 +129,8 @@ def run_analyst(
     reviewer: Reviewer | None = None,
     check_numbers: bool = False,
     history: list[dict] | None = None,
+    preloaded: list[PreCall] | None = None,
+    guidance: str = "",
 ) -> AnalystResult:
     started = time.perf_counter()
     events: list[dict] = []
@@ -127,9 +154,11 @@ def run_analyst(
                     pass
 
     messages: list[dict] = [
-        {"role": "system", "content": SYSTEM_PROMPT},
+        # Guidance goes last so the long prompt stays an identical, cacheable prefix.
+        {"role": "system", "content": f"{SYSTEM_PROMPT}\n{guidance}".rstrip()},
         *(history or []),
         {"role": "user", "content": question},
+        *_preload_messages(preloaded or []),
     ]
     cost = 0.0
     answer: str | None = None
@@ -229,6 +258,14 @@ def run_analyst(
                         summary=out.text[:300], output=_clip_event(out.text),
                         title=out.title or title, preview=out.preview or preview,
                     )  # fmt: skip
+                    for warning in out.warnings:
+                        record(
+                            "warning",
+                            round=turn,
+                            call_id=call.id,
+                            source=call.name,
+                            **warning,
+                        )
                     for chart in out.charts:
                         charts.append(chart)
                         record(
@@ -309,6 +346,21 @@ def run_analyst(
     unverified = checker.find_unverified(answer, messages) if check_numbers else []
     if unverified:
         answer = checker.annotate(answer, unverified)
+        record(
+            "warning",
+            source="number_check",
+            severity="error",
+            code="unverified_numbers",
+            message=f"Not traced to any computed output: {', '.join(unverified)}",
+        )
+    if incomplete:
+        record(
+            "warning",
+            source="run",
+            severity="warning",
+            code="incomplete",
+            message="The run reached its limit before writing a conclusion",
+        )
     record(
         "final",
         unverified=unverified,
