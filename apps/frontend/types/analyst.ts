@@ -8,6 +8,24 @@ export type AnalystEvent =
   | (Base & { type: 'run_start'; question: string })
   | (Base & { type: 'thought'; round: number; text: string })
   | (Base & {
+      type: 'plan' // how code read the question, before any tool ran
+      category: string
+      year: number | null
+      gp: string | null
+      session_type: string | null
+      drivers: string[]
+      reason: string
+    })
+  | (Base & {
+      type: 'warning' // doubtful data or an untraced number
+      source: string
+      severity: 'warning' | 'error'
+      code: string
+      message: string
+      round?: number
+      call_id?: string // set when one tool call raised it
+    })
+  | (Base & {
       type: 'llm_call'
       round: number
       model: string

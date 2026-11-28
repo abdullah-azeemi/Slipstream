@@ -19,23 +19,30 @@ import {
 import '@xyflow/react/dist/style.css'
 import './analyst.css'
 import {
+  CARD_H,
+  CARD_W,
   QUESTION_ID,
   currentActivity,
   edgesOf,
   formatElapsed,
+  isPreloaded,
   layoutRun,
   outputExcerpt,
   roundSizes,
   runCounts,
   thoughtsByRound,
+  warningsForStep,
   type AnalystRunState,
   type AnalystStep,
 } from '@/lib/analyst-graph'
 import EChart from './EChart'
 
 const CHIP_RISE = 40
+// React Flow hides a node until it knows its size. Nodes are rebuilt on every event, and a
+// run with no steps never triggers a new measurement, so state the card size up front.
+const CARD_SIZE = { initialWidth: CARD_W, initialHeight: CARD_H }
 
-type StepData = { step: AnalystStep; selected: boolean; siblings: number }
+type StepData = { step: AnalystStep; selected: boolean; siblings: number; warnings: number }
 
 const TOOL_ICONS: Record<string, LucideIcon> = {
   find_sessions: Search,
@@ -57,6 +64,7 @@ function Target() {
 
 function footerOf(step: AnalystStep, siblings: number): string {
   if (step.state === 'running') return siblings > 1 ? `running · 1 of ${siblings} in parallel` : 'running…'
+  if (isPreloaded(step) && step.state === 'done') return 'loaded by code'
   const secs = step.durationMs == null ? '' : step.durationMs < 1000 ? `${step.durationMs} ms` : `${(step.durationMs / 1000).toFixed(1)} s`
   if (step.state === 'error') return `failed${secs ? ` · ${secs}` : ''}`
   const charts = step.charts.length ? `${step.charts.length} chart${step.charts.length > 1 ? 's' : ''} · ` : ''
@@ -65,7 +73,7 @@ function footerOf(step: AnalystStep, siblings: number): string {
 }
 
 const StepCard = memo(function StepCard({ data }: NodeProps<FlowNode<StepData>>) {
-  const { step, selected, siblings } = data
+  const { step, selected, siblings, warnings } = data
   const Icon = TOOL_ICONS[step.tool] ?? Terminal
   return (
     <div className="an-card" data-state={step.state} data-selected={selected}>
@@ -91,7 +99,10 @@ const StepCard = memo(function StepCard({ data }: NodeProps<FlowNode<StepData>>)
         )}
         {step.state === 'running' && <Target />}
       </div>
-      <div className="an-foot" data-state={step.state}>{footerOf(step, siblings)}</div>
+      <div className="an-foot" data-state={step.state}>
+        {footerOf(step, siblings)}
+        {warnings > 0 && <span className="an-badge">⚠ {warnings}</span>}
+      </div>
       <Handle type="source" position={Position.Right} style={{ opacity: 0 }} />
     </div>
   )
@@ -149,7 +160,7 @@ function StatusBar({ run, live }: { run: AnalystRunState; live: boolean }) {
     run.status === 'done' ? 'Done' : run.status === 'error' ? 'Stopped' : counts.total === 0 ? 'Thinking' : counts.running ? 'Running' : 'Reading'
   const detail =
     run.status === 'done'
-      ? `${counts.total} steps${run.costUsd > 0 ? ` · $${run.costUsd.toFixed(4)}` : ''}`
+      ? `${counts.total ? `${counts.total} steps` : 'no tools needed'}${run.costUsd > 0 ? ` · $${run.costUsd.toFixed(4)}` : ''}`
       : `${counts.running} in progress · ${counts.done} done${counts.failed ? ` · ${counts.failed} failed` : ''}`
   return (
     <div className="an-status" data-status={run.status}>
@@ -157,7 +168,7 @@ function StatusBar({ run, live }: { run: AnalystRunState; live: boolean }) {
       <strong>{label}</strong>
       <span className="an-status-detail">{detail}</span>
       <div className="an-status-bar" aria-hidden><i style={{ width: `${pct}%` }} /></div>
-      <span className="an-status-num">{finished}/{counts.total}</span>
+      {counts.total > 0 && <span className="an-status-num">{finished}/{counts.total}</span>}
       <span className="an-status-num">{formatElapsed(run.elapsedMs + (live ? now : 0))}</span>
     </div>
   )
@@ -234,6 +245,7 @@ export default function AnalystCanvas({
       {
         id: QUESTION_ID,
         type: 'question',
+        ...CARD_SIZE,
         position: pos[QUESTION_ID],
         draggable: false,
         data: {
@@ -248,9 +260,15 @@ export default function AnalystCanvas({
       list.push({
         id: step.id,
         type: 'step',
+        ...CARD_SIZE,
         position: pos[step.id],
         draggable: false,
-        data: { step, selected: step.id === selectedId, siblings: sizes.get(step.round) ?? 1 } satisfies StepData,
+        data: {
+          step,
+          selected: step.id === selectedId,
+          siblings: sizes.get(step.round) ?? 1,
+          warnings: warningsForStep(run, step.id).length,
+        } satisfies StepData,
       })
     }
     // thoughts sit just above the first card of their turn, clear of what the card shows

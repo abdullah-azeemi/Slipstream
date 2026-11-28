@@ -229,7 +229,9 @@ def run_workflow(
         answer = _answer_from_facts(question, plan, facts, toolbox, traced)
         if answer is not None:
             return finish(answer)
-        record("thought", round=0, text="The facts are not enough: running the agent.")
+        if facts.session:
+            note = "The facts are not enough: running the agent."
+            record("thought", round=0, text=note)
 
     calls = preload_calls(plan, facts.session, toolbox) if facts.session else []
     _record_preload(record, calls)

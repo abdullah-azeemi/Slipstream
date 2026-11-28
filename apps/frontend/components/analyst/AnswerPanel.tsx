@@ -3,8 +3,19 @@
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import './analyst.css'
-import { roundSizes, thoughtsByRound, type AnalystRunState, type AnalystStep } from '@/lib/analyst-graph'
+import {
+  callForStep,
+  emptyStepsNote,
+  isPreloaded,
+  modelTotals,
+  roundSizes,
+  thoughtsByRound,
+  warningsForStep,
+  type AnalystRunState,
+  type AnalystStep,
+} from '@/lib/analyst-graph'
 import EChart from './EChart'
+import { PlanCard, WarningList } from './RunNotes'
 import StepInspector from './StepInspector'
 
 function StateDot({ state }: { state: AnalystStep['state'] }) {
@@ -25,6 +36,17 @@ export default function AnswerPanel({
   const byRound = thoughtsByRound(run)
   const rounds = [...new Set(run.steps.map((s) => s.round))].sort((a, b) => a - b)
   const sizes = roundSizes(run)
+  const totals = modelTotals(run)
+  // rounds that code filled are not model turns, so they are not numbered
+  const modelRounds = rounds.filter((r) => !run.steps.some((s) => s.round === r && isPreloaded(s)))
+
+  function turnLabel(round: number): string {
+    const turn = modelRounds.indexOf(round)
+    if (turn < 0) return 'Loaded by code'
+    const call = callForStep(run, run.steps.find((s) => s.round === round)?.id ?? '')
+    const cost = call ? ` · ${(call.durationMs / 1000).toFixed(1)} s · $${call.costUsd.toFixed(5)}` : ''
+    return `Turn ${turn + 1}${cost}`
+  }
 
   if (selected) return <StepInspector run={run} step={selected} onClose={() => onSelect(null)} />
 
@@ -34,20 +56,25 @@ export default function AnswerPanel({
         <div className="rounded border border-[#e5b5af] bg-[#fbeeec] p-3 text-sm text-[#8a3b32]">{run.error ?? 'The analysis failed.'}</div>
       )}
 
+      {run.plan && <PlanCard plan={run.plan} />}
+      <WarningList warnings={run.warnings} />
+
       <section>
         <div className="an-mono mb-2 flex items-center justify-between text-[11px] uppercase tracking-wider text-[#8a9498]">
           <span>Reasoning</span>
           <span>
             {run.steps.length} step{run.steps.length === 1 ? '' : 's'}
+            {totals.calls > 0 ? ` · ${totals.calls} model call${totals.calls === 1 ? '' : 's'}` : ''}
             {run.status === 'done' ? ` · $${run.costUsd.toFixed(4)}` : ''}
           </span>
         </div>
-        {run.steps.length === 0 && <p className="text-sm text-[#8a9498]">Waiting for the first step…</p>}
+        {run.steps.length === 0 && <p className="text-sm text-[#8a9498]">{emptyStepsNote(run)}</p>}
         <ol className="space-y-2">
-          {rounds.map((round, turn) => (
+          {rounds.map((round) => (
             <li key={round} className="space-y-1.5">
               <div className="an-mono text-[10px] uppercase tracking-wider text-[#a3adb0]">
-                Turn {turn + 1}{(sizes.get(round) ?? 1) > 1 ? ` · ${sizes.get(round)} in parallel` : ''}
+                {turnLabel(round)}
+                {(sizes.get(round) ?? 1) > 1 ? ` · ${sizes.get(round)} in parallel` : ''}
               </div>
               {(byRound.get(round) ?? []).map((t) => (
                 <p key={t.seq} className="border-l-2 border-[#6c9aa3] pl-2.5 text-[13px] leading-snug text-[#2c4a52]">{t.text}</p>
@@ -61,6 +88,9 @@ export default function AnswerPanel({
                   <StateDot state={s.state} />
                   <span className="font-semibold text-[#1f2a2e]">{s.tool}</span>
                   <span className="truncate text-[#8a9498]">{s.title}</span>
+                  {warningsForStep(run, s.id).length > 0 && (
+                    <span className="an-badge">⚠ {warningsForStep(run, s.id).length}</span>
+                  )}
                 </button>
               ))}
             </li>

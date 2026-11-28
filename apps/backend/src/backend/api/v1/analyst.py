@@ -20,6 +20,7 @@ from backend.analyst.client import ChatClient, OpenRouterClient
 from backend.analyst.loop import run_analyst
 from backend.analyst.sandbox import Sandbox, Workspace, default_sandbox
 from backend.analyst.tools import ToolBox
+from backend.analyst.workflow import run_workflow
 from backend.api.v1.agent import (
     _is_admin,
     _prepare_conversation,
@@ -102,7 +103,8 @@ def analyst_stream():
             with extensions.engine.connect() as conn:
                 history = persistence.load_history(conn, conv_id)
 
-            result = run_analyst(
+            runner = run_workflow if settings.analyst_workflow_enabled else run_analyst
+            result = runner(
                 question,
                 llm=make_llm(),
                 toolbox=toolbox,

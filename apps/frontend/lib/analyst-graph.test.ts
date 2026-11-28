@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { AnalystEvent } from '@/types/analyst'
-import { CARD_H, QUESTION_ID, callForStep, commandOf, currentActivity, edgesOf, formatElapsed, roundSizes, runCounts, layoutRun, outputExcerpt, reduceEvents, thoughtsByRound } from './analyst-graph'
+import { CARD_H, QUESTION_ID, callForStep, commandOf, currentActivity, emptyStepsNote, isPreloaded, modelTotals, warningsForStep, edgesOf, formatElapsed, roundSizes, runCounts, layoutRun, outputExcerpt, reduceEvents, thoughtsByRound } from './analyst-graph'
 
 const base = (seq: number) => ({ seq, t_ms: seq * 100 })
 const start = (id: string, round: number, title = id): AnalystEvent => ({
@@ -210,5 +210,43 @@ describe('tracing', () => {
     const loader = { ...script, tool: 'load_laps', args: { session_key: 1, driver: 'HAM' } }
     expect(commandOf(loader)).toBe('load_laps(session_key=1, driver="HAM")')
     expect(outputExcerpt(loader, 2)).toBe('first\nsecond')
+  })
+})
+
+describe('plan, warnings and runs without steps', () => {
+  const started: AnalystEvent[] = [
+    { ...base(0), type: 'run_start', question: 'q' },
+    { ...base(1), type: 'llm_call', round: 0, model: 'm', duration_ms: 900, cost_usd: 0.0001, prompt_tokens: 400, completion_tokens: 40, content: '{}', tool_calls: [], forced: false },
+    { ...base(2), type: 'plan', category: 'result', year: 2026, gp: 'Dutch', session_type: 'R', drivers: [], reason: 'winner' },
+  ]
+  const final = (refused: boolean): AnalystEvent => ({ ...base(9), type: 'final', markdown: 'ans', cost_usd: 0.0002, steps: 0, refused })
+
+  it('keeps the plan and says what is happening before any step', () => {
+    const run = reduceEvents(started)
+    expect(run.plan).toMatchObject({ category: 'result', gp: 'Dutch', sessionType: 'R' })
+    expect(emptyStepsNote(run)).toBe('Looking up the data…')
+    expect(currentActivity(run)?.verb).toBe('Looking up data')
+    expect(modelTotals(run)).toEqual({ calls: 1, durationMs: 900, costUsd: 0.0001 })
+  })
+
+  it('explains a finished run that needed no tools, and a refusal', () => {
+    const answered = reduceEvents([...started, final(false)])
+    expect(emptyStepsNote(answered)).toContain('No tools were needed')
+    expect(currentActivity(answered)?.detail).toBe('from race data')
+    const refused = reduceEvents([...started, final(true)])
+    expect(refused.refused).toBe(true)
+    expect(emptyStepsNote(refused)).toContain('data needed is not there')
+  })
+
+  it('attaches a warning to the step that raised it and keeps run-wide ones', () => {
+    const run = reduceEvents([
+      ...started,
+      start('pre-0', 0),
+      { ...base(3), type: 'warning', source: 'load_telemetry', severity: 'error', code: 'speed_range', message: 'bad speed', call_id: 'pre-0' },
+      { ...base(4), type: 'warning', source: 'data_check', severity: 'warning', code: 'deg_noisy', message: 'noisy' },
+    ])
+    expect(run.warnings).toHaveLength(2)
+    expect(warningsForStep(run, 'pre-0').map((w) => w.code)).toEqual(['speed_range'])
+    expect(isPreloaded(run.steps[0])).toBe(true)
   })
 })
