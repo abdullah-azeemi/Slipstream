@@ -235,3 +235,18 @@ def test_a_follow_up_in_the_same_chat_sees_the_earlier_turn(client, monkeypatch)
         ("assistant", "Degradation is 0.08 s/lap (estimate)."),
         ("user", "And Russell?"),
     ]
+
+
+def test_workflow_setting_puts_a_plan_in_front_of_the_run(client, monkeypatch):
+    class WithPlan(ScriptedLLM):
+        def __init__(self):
+            super().__init__()
+            self.replies.insert(0, Reply('{"category": "unknown"}'))
+
+    monkeypatch.setattr(settings, "analyst_workflow_enabled", True)
+    monkeypatch.setattr(analyst_api, "make_llm", WithPlan)
+    frames = _frames(_ask(client))
+    kinds = [data["type"] for name, data in frames if name == "analyst"]
+    assert kinds[:3] == ["run_start", "llm_call", "plan"]
+    assert kinds[-1] == "final"
+    assert any(name == "saved" for name, _ in frames)

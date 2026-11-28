@@ -2,8 +2,9 @@
 
 import { useState } from 'react'
 import './analyst.css'
-import { callForStep, commandOf, type AnalystRunState, type AnalystStep } from '@/lib/analyst-graph'
+import { callForStep, commandOf, isPreloaded, warningsForStep, type AnalystRunState, type AnalystStep } from '@/lib/analyst-graph'
 import EChart from './EChart'
+import { WarningList } from './RunNotes'
 
 const TABS = ['Thinking', 'Call', 'Terminal', 'Result'] as const
 type Tab = (typeof TABS)[number]
@@ -25,6 +26,9 @@ function Facts({ rows }: { rows: [string, string][] }) {
 
 function Thinking({ run, step }: { run: AnalystRunState; step: AnalystStep }) {
   const call = callForStep(run, step.id)
+  if (isPreloaded(step)) {
+    return <p className="an-empty">Code loaded this before the model started, so no model call asked for it.</p>
+  }
   if (!call) return <p className="an-empty">This run was saved before model calls were recorded.</p>
   const tokens = call.promptTokens + call.completionTokens
   return (
@@ -77,7 +81,12 @@ function Result({ step }: { step: AnalystStep }) {
   const status = step.state === 'running' ? 'running' : step.state === 'error' ? 'failed' : 'succeeded'
   return (
     <>
-      <Facts rows={[['Status', status], ['Time', step.durationMs == null ? '…' : seconds(step.durationMs)]]} />
+      <Facts
+        rows={[
+          ['Status', status],
+          ['Time', isPreloaded(step) ? 'loaded with the others' : step.durationMs == null ? '…' : seconds(step.durationMs)],
+        ]}
+      />
       {step.charts.map((c, i) => (
         <figure key={i} className="an-block">
           <figcaption className="an-term-label">{c.title}</figcaption>
@@ -116,6 +125,9 @@ export default function StepInspector({
         ))}
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto p-4" role="tabpanel">
+        <div className="mb-3 empty:hidden">
+          <WarningList warnings={warningsForStep(run, step.id)} />
+        </div>
         {tab === 'Thinking' && <Thinking run={run} step={step} />}
         {tab === 'Call' && <Call step={step} />}
         {tab === 'Terminal' && <Terminal step={step} />}

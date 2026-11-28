@@ -42,8 +42,29 @@ export interface AnalystThought {
   seq: number
 }
 
+export interface AnalystPlan {
+  category: string
+  year: number | null
+  gp: string | null
+  sessionType: string | null
+  drivers: string[]
+  reason: string
+}
+
+export interface AnalystWarning {
+  seq: number
+  source: string
+  severity: 'warning' | 'error'
+  code: string
+  message: string
+  callId: string | null
+}
+
 export interface AnalystRunState {
   question: string | null
+  plan: AnalystPlan | null
+  warnings: AnalystWarning[]
+  refused: boolean
   steps: AnalystStep[]
   calls: AnalystModelCall[]
   thoughts: AnalystThought[]
@@ -59,6 +80,9 @@ export interface AnalystRunState {
 
 export const emptyRun: AnalystRunState = {
   question: null,
+  plan: null,
+  warnings: [],
+  refused: false,
   steps: [],
   calls: [],
   thoughts: [],
@@ -76,6 +100,29 @@ function reduceOne(run: AnalystRunState, ev: AnalystEvent): AnalystRunState {
   switch (ev.type) {
     case 'run_start':
       return { ...emptyRun, question: ev.question, status: 'running' }
+    case 'plan':
+      return {
+        ...run,
+        plan: {
+          category: ev.category,
+          year: ev.year,
+          gp: ev.gp,
+          sessionType: ev.session_type,
+          drivers: ev.drivers,
+          reason: ev.reason,
+        },
+      }
+    case 'warning': {
+      const warning: AnalystWarning = {
+        seq: ev.seq,
+        source: ev.source,
+        severity: ev.severity,
+        code: ev.code,
+        message: ev.message,
+        callId: ev.call_id ?? null,
+      }
+      return { ...run, warnings: [...run.warnings, warning] }
+    }
     case 'thought':
       return { ...run, thoughts: [...run.thoughts, { round: ev.round, text: ev.text, seq: ev.seq }] }
     case 'llm_call': {
@@ -139,7 +186,14 @@ function reduceOne(run: AnalystRunState, ev: AnalystEvent): AnalystRunState {
       }
     }
     case 'final':
-      return { ...run, answer: ev.markdown, costUsd: ev.cost_usd, stepCount: ev.steps, status: 'done' }
+      return {
+        ...run,
+        answer: ev.markdown,
+        costUsd: ev.cost_usd,
+        stepCount: ev.steps,
+        refused: ev.refused ?? false,
+        status: 'done',
+      }
     case 'error':
       return { ...run, status: 'error', error: ev.message }
     default:
@@ -159,6 +213,41 @@ export function reduceEvents(events: AnalystEvent[]): AnalystRunState {
 /** The model call that asked for this step, if the run was traced. */
 export function callForStep(run: AnalystRunState, stepId: string): AnalystModelCall | undefined {
   return run.calls.find((c) => c.toolCalls.some((t) => t.callId === stepId))
+}
+
+/** Steps that code ran before the model's first turn carry this id prefix. */
+export function isPreloaded(step: Pick<AnalystStep, 'id'>): boolean {
+  return step.id.startsWith('pre-')
+}
+
+export function warningsForStep(run: AnalystRunState, stepId: string): AnalystWarning[] {
+  return run.warnings.filter((w) => w.callId === stepId)
+}
+
+export interface ModelTotals {
+  calls: number
+  durationMs: number
+  costUsd: number
+}
+
+export function modelTotals(run: AnalystRunState): ModelTotals {
+  return run.calls.reduce(
+    (sum, c) => ({
+      calls: sum.calls + 1,
+      durationMs: sum.durationMs + c.durationMs,
+      costUsd: sum.costUsd + c.costUsd,
+    }),
+    { calls: 0, durationMs: 0, costUsd: 0 }
+  )
+}
+
+/** Why a run has no steps, so the panel does not look like it is still waiting. */
+export function emptyStepsNote(run: AnalystRunState): string {
+  if (run.status === 'error') return 'The run stopped before any step.'
+  if (run.status !== 'done') return run.plan ? 'Looking up the data…' : 'Waiting for the first step…'
+  return run.refused
+    ? 'Stopped before the analysis: the data needed is not there.'
+    : 'No tools were needed: code looked up the data and one model call wrote the answer.'
 }
 
 /** What the step ran, as a terminal would show it: the script itself, or the tool call. */
@@ -318,14 +407,18 @@ const VERBS: Record<string, string> = {
 export function currentActivity(run: AnalystRunState): Activity | null {
   if (run.question == null) return null
   if (run.status === 'error') return { verb: 'Stopped', detail: run.error ?? 'the analysis failed', busy: false }
-  if (run.status === 'done') return { verb: 'Answer ready', detail: `${run.steps.length} steps`, busy: false }
+  if (run.status === 'done') {
+    const detail = run.steps.length ? `${run.steps.length} steps` : run.refused ? 'data not available' : 'from race data'
+    return { verb: 'Answer ready', detail, busy: false }
+  }
   const active = run.steps.filter((s) => s.state === 'running')
   if (active.length > 1) {
     return { verb: `Running ${active.length} steps in parallel`, detail: active.map((s) => s.title).join(' · '), busy: true }
   }
   if (active.length === 1) return { verb: VERBS[active[0].tool] ?? 'Working on', detail: active[0].title, busy: true }
-  return run.steps.length
-    ? { verb: 'Reading the results', detail: 'deciding the next step', busy: true }
+  if (run.steps.length) return { verb: 'Reading the results', detail: 'deciding the next step', busy: true }
+  return run.plan
+    ? { verb: 'Looking up data', detail: 'checking what is stored', busy: true }
     : { verb: 'Planning', detail: 'choosing what data to load', busy: true }
 }
 

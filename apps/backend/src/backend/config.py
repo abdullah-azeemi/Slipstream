@@ -71,6 +71,8 @@ class Settings(CommonSettings):
     analyst_max_steps: int = 10
     analyst_max_cost_usd: float = 0.03
     analyst_sandbox_timeout_seconds: int = 20
+    # prepare + code-side facts in front of the loop; off until analytical questions are measured
+    analyst_workflow_enabled: bool = False
 
     clerk_issuer: str = ""
     clerk_admin_user_ids: str = ""
