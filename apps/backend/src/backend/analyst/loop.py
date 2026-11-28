@@ -12,6 +12,7 @@ EVENT TYPES (all carry seq and t_ms):
   tool_start{round,call_id,tool,args,title,preview}
   tool_end{round,call_id,ok,duration_ms,summary,output,title,preview}
   chart{round,call_id,title,option}  final{markdown,cost_usd,steps,refused}  error{message}
+  warning{source,severity,code,message} (round and call_id when a tool raised it)
 """
 
 from __future__ import annotations
@@ -257,6 +258,14 @@ def run_analyst(
                         summary=out.text[:300], output=_clip_event(out.text),
                         title=out.title or title, preview=out.preview or preview,
                     )  # fmt: skip
+                    for warning in out.warnings:
+                        record(
+                            "warning",
+                            round=turn,
+                            call_id=call.id,
+                            source=call.name,
+                            **warning,
+                        )
                     for chart in out.charts:
                         charts.append(chart)
                         record(
@@ -337,6 +346,21 @@ def run_analyst(
     unverified = checker.find_unverified(answer, messages) if check_numbers else []
     if unverified:
         answer = checker.annotate(answer, unverified)
+        record(
+            "warning",
+            source="number_check",
+            severity="error",
+            code="unverified_numbers",
+            message=f"Not traced to any computed output: {', '.join(unverified)}",
+        )
+    if incomplete:
+        record(
+            "warning",
+            source="run",
+            severity="warning",
+            code="incomplete",
+            message="The run reached its limit before writing a conclusion",
+        )
     record(
         "final",
         unverified=unverified,

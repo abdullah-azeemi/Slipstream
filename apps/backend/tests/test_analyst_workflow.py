@@ -38,6 +38,7 @@ def facts(monkeypatch):
     monkeypatch.setattr(workflow, "race_digest", lambda *args: DIGEST)
     loaded = PreCall("race_summary", {"session_key": 1}, ToolOutput(DIGEST))
     monkeypatch.setattr(workflow, "preload_calls", lambda *args: [loaded])
+    monkeypatch.setattr(workflow, "race_warnings", lambda *args: [])
     return found
 
 
@@ -100,6 +101,20 @@ def test_agent_starts_with_the_loaded_data_and_a_method():
         e for e in result.events if e["type"] == "llm_call" and e["round"]
     )
     assert agent_call["round"] == 1  # after the preloaded round 0
+
+
+def test_data_warnings_become_events_and_reach_the_agent(monkeypatch):
+    noisy = {"severity": "warning", "code": "deg_noisy", "message": "HAM: too noisy"}
+    monkeypatch.setattr(workflow, "race_warnings", lambda *args: [noisy])
+    llm = ScriptedLLM(PLAN.replace('"result"', '"tyres"'), AGENT)
+    result = run(llm)
+    event = next(e for e in result.events if e["type"] == "warning")
+    assert (event["source"], event["code"], event["round"]) == (
+        "data_check",
+        "deg_noisy",
+        0,
+    )
+    assert "HAM: too noisy" in llm.seen[-1][0]["content"]
 
 
 def test_failed_loader_is_not_reported_as_done():

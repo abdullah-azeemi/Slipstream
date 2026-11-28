@@ -10,6 +10,7 @@ from __future__ import annotations
 import time
 
 from backend.analyst import checker
+from backend.analyst.checks import race_warnings
 from backend.analyst.client import AnalystLLMError, ChatClient, Reply
 from backend.analyst.digest import asked_lap, race_digest
 from backend.analyst.facts import Facts, PreCall, gather_facts, preload_calls
@@ -35,7 +36,9 @@ RECIPES = {
 }
 
 
-def agent_guidance(category: str, calls: list[PreCall]) -> str:
+def agent_guidance(
+    category: str, calls: list[PreCall], warnings: list[dict] | None = None
+) -> str:
     parts = []
     done = [call.tool for call in calls if call.output.ok]
     if done:
@@ -46,6 +49,9 @@ def agent_guidance(category: str, calls: list[PreCall]) -> str:
         )
     if category in RECIPES:
         parts.append(f"METHOD: {RECIPES[category]}")
+    if warnings:
+        listed = "; ".join(w["message"] for w in warnings)
+        parts.append(f"DATA WARNINGS, mention those that affect the answer: {listed}")
     if parts:
         parts.append("With each tool call, write one short sentence saying why.")
     return "\n".join(parts)
@@ -219,6 +225,9 @@ def run_workflow(
 
     calls = preload_calls(plan, facts.session, toolbox) if facts.session else []
     _record_preload(record, calls)
+    warnings = race_warnings(plan, facts.session, toolbox) if facts.session else []
+    for warning in warnings:
+        record("warning", source="data_check", round=0, **warning)
 
     spent = traced.cost
     # The agent's rounds come after the preloaded round 0 on the canvas.
@@ -240,7 +249,7 @@ def run_workflow(
         toolbox=toolbox,
         emit=forward,
         preloaded=calls,
-        guidance=agent_guidance(plan.category, calls),
+        guidance=agent_guidance(plan.category, calls, warnings),
         **agent_options,
     )
     result.cost_usd = round(result.cost_usd + spent, 6)

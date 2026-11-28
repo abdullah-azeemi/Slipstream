@@ -428,3 +428,23 @@ def test_history_keeps_the_last_complete_turns_and_shortens_long_answers():
         {"role": "assistant", "content": "x" * 10 + " ...[shortened]"},
     ]
     assert len(history_messages(rows)) == 4
+
+
+def test_tool_warnings_and_untraced_numbers_become_warning_events():
+    doubt = {"severity": "error", "code": "speed_range", "message": "speed is off"}
+    llm = ScriptedLLM(
+        [
+            Reply("", (_call("c1", "load_telemetry"),)),
+            Reply("Top speed was 301.5 km/h."),
+            Reply("Top speed was 301.5 km/h."),
+        ]
+    )
+    box = StubToolBox({"load_telemetry": ToolOutput("ok", warnings=[doubt])})
+    result = run_analyst("q", llm=llm, toolbox=box, check_numbers=True)
+    warnings = [e for e in result.events if e["type"] == "warning"]
+    assert [(w["source"], w["code"]) for w in warnings] == [
+        ("load_telemetry", "speed_range"),
+        ("number_check", "unverified_numbers"),
+    ]
+    assert warnings[0]["call_id"] == "c1"
+    assert _types(result)[-1] == "final"
