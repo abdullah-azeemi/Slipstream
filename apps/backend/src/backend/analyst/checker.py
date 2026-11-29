@@ -27,9 +27,17 @@ _NUMBER = re.compile(
 )
 _ANY_NUMBER = re.compile(r"(?<![\w.])\d+(?:\.\d+)?(?:[eE][-+]?\d+)?")
 _FENCED_CODE = re.compile(r"```.*?```", re.S)
+_SENTENCE_END = re.compile(r"(?<=[.!?])\s+|\n")
 # Not evidence: a sample row says nothing about the data, and a run's duration is not a result.
 _SAMPLE_ROW = re.compile(r"First row: .*")
 _RUN_STATUS = re.compile(r"^OK \([\d.]+s\)")
+
+
+# Values beyond these are a computation bug, whatever script printed them.
+MAX_G = 7.0
+MAX_SPEED_KMH = 380.0
+MAX_DEG_S_PER_LAP = 1.0
+MAX_PIT_SWING_S = 60.0
 
 
 @dataclass(frozen=True)
@@ -86,6 +94,51 @@ def find_unverified(answer: str, messages: list[dict]) -> list[str]:
     values = evidence_values(messages)
     missing = [c.raw for c in extract_claims(answer) if not _matches(c, values)]
     return list(dict.fromkeys(missing))
+
+
+def _impossible(claim: Claim, sentence: str) -> bool:
+    unit, value = claim.unit, claim.value
+    if unit == "g":
+        return value > MAX_G
+    if unit in ("km/h", "kph"):
+        return value > MAX_SPEED_KMH
+    if unit in ("s/lap", "s per lap", "seconds per lap"):
+        return "degradation" in sentence and value > MAX_DEG_S_PER_LAP
+    if unit in ("s", "sec", "secs", "second", "seconds"):
+        about_pit = "pit" in sentence and ("loss" in sentence or "gain" in sentence)
+        return about_pit and value > MAX_PIT_SWING_S
+    return False
+
+
+def find_implausible(answer: str) -> list[str]:
+    """Numbers in the answer that are physically impossible (deduplicated).
+
+    find_unverified cannot catch these: a buggy script prints them, so they
+    count as computed.
+    """
+    found = [
+        claim.raw
+        for sentence in _SENTENCE_END.split(answer)
+        for claim in extract_claims(sentence)
+        if _impossible(claim, sentence.lower())
+    ]
+    return list(dict.fromkeys(found))
+
+
+def implausible_feedback(values: list[str]) -> str:
+    return (
+        f"These values are physically impossible: {', '.join(values)}. "
+        "The computation behind them is wrong (check units and formulas). Fix it with "
+        "run_python or remove them and say it could not be established. Then send the "
+        "corrected final_answer."
+    )
+
+
+def annotate_implausible(answer: str, values: list[str]) -> str:
+    return (
+        f"{answer}\n\n> **Implausible:** these values are physically impossible, so do "
+        f"not rely on them: {', '.join(values)}."
+    )
 
 
 def feedback(unverified: list[str]) -> str:

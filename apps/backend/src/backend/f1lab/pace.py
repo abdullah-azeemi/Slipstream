@@ -21,10 +21,16 @@ def is_missing(value: object) -> bool:
     return value is None or (isinstance(value, float) and math.isnan(value))
 
 
+def as_rows(laps) -> list[dict]:
+    """Laps as a list of dicts; analyst scripts often pass a pandas DataFrame."""
+    to_dict = getattr(laps, "to_dict", None)
+    return to_dict("records") if to_dict else laps
+
+
 def clean_laps(laps: list[dict], *, outlier_pct: float = 0.07) -> list[dict]:
     """Keep only representative racing laps, sorted by lap number."""
     usable: list[dict] = []
-    for lap in laps:
+    for lap in as_rows(laps):
         if is_missing(lap.get("lap_time_ms")) or lap["lap_number"] == 1:
             continue
         if not is_missing(lap.get("pit_in_time_ms")) or not is_missing(
@@ -60,7 +66,7 @@ def fuel_correct(
     effect_s_per_lap, so that cost is subtracted. Inputs are not mutated.
     """
     corrected = []
-    for lap in laps:
+    for lap in as_rows(laps):
         remaining = max(total_laps - lap["lap_number"], 0)
         adjusted = lap["lap_time_ms"] - remaining * effect_s_per_lap * 1000
         corrected.append({**lap, "lap_time_ms": adjusted})

@@ -7,11 +7,13 @@ needs, so a model (or a person) does not have to re-derive them each time.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from itertools import combinations
 from statistics import median
 
 from backend.f1lab import sanity
 from backend.f1lab.pace import (
     FUEL_EFFECT_S_PER_LAP,
+    as_rows,
     clean_laps,
     fit_degradation,
     fuel_correct,
@@ -22,6 +24,8 @@ from backend.f1lab.pit import PitLoss, pit_losses, summarize_green
 # Within this gap the car behind loses lap time. From a simulation of aerodynamic interaction
 # (Fieni et al., arXiv 2602.23056, Bahrain), used here as an approximation for every circuit.
 TRAFFIC_GAP_S = 1.35
+# Below this a degradation fit explains too little of the lap-time spread.
+MIN_R2 = 0.3
 
 _COLORS = ("#3d7f8a", "#d9822b", "#7a5aa6", "#4c9a6a", "#c4574c")
 
@@ -51,6 +55,7 @@ def degradation_by_stint(
     min_laps: int = 5,
 ) -> list[StintDeg]:
     """Cleaned, fuel-corrected degradation for each stint of ONE driver."""
+    laps = as_rows(laps)
     results: list[StintDeg] = []
     for stint in _stints(laps):
         stint_laps = [lap for lap in laps if lap.get("stint") == stint]
@@ -310,3 +315,84 @@ def format_race_summary(summary: dict) -> str:
             f"traffic {traffic} stops: {stops}"
         )
     return "\n".join(lines)
+
+
+def _finish(laps: list[dict]) -> tuple[int, int | None]:
+    """(laps completed, position on the last of them) for one driver."""
+    last = max(laps, key=lambda lap: lap["lap_number"])
+    position = last.get("position")
+    return last["lap_number"], None if is_missing(position) else int(position)
+
+
+def _driver_verdict(name: str, laps: list[dict], total_laps: int) -> str:
+    done, position = _finish(laps)
+    place = "with no recorded position" if position is None else f"in P{position}"
+    stops = [
+        f"lap {s.lap_in} ({s.condition}"
+        + ("" if s.loss_s is None else f", {s.loss_s:.2f} s lost")
+        + ")"
+        for s in pit_losses(laps, total_laps)
+    ]
+    text = f"{name} finished {place} after {done} laps. Pit stops: {len(stops)}"
+    text += f", on {'; '.join(stops)}." if stops else "."
+    positions = [lap["position"] for lap in laps if not is_missing(lap.get("position"))]
+    if positions and all(p == 1 for p in positions):
+        text += (
+            f" {name} was P1 on every recorded lap: there was no car ahead to "
+            "undercut, pass or be held up by."
+        )
+    return text
+
+
+def _longest_by_compound(laps: list[dict], total_laps: int) -> dict[str, StintDeg]:
+    found: dict[str, StintDeg] = {}
+    for stint in degradation_by_stint(laps, total_laps):
+        if stint.compound is None:
+            continue
+        best = found.get(stint.compound)
+        if best is None or stint.laps > best.laps:
+            found[stint.compound] = stint
+    return found
+
+
+def _deg_verdict(compound: str, first: tuple, second: tuple) -> str:
+    # order the pair so the higher slope is named first
+    (high, a), (low, b) = sorted(
+        (first, second), key=lambda p: -p[1].corrected_slope_s_per_lap
+    )
+    numbers = (
+        f"{compound} degradation (fuel-corrected, longest stint): "
+        f"{high} {a.corrected_slope_s_per_lap:+.3f} s/lap (r2 {a.r2:.2f}), "
+        f"{low} {b.corrected_slope_s_per_lap:+.3f} s/lap (r2 {b.r2:.2f})."
+    )
+    doubtful = [n for n, s in ((high, a), (low, b)) if s.r2 < MIN_R2 or s.issues]
+    if doubtful:
+        return (
+            f"{numbers} The fit for {' and '.join(doubtful)} is unreliable, so do "
+            "NOT conclude who degraded more."
+        )
+    return f"{numbers} {high} degraded MORE than {low}."
+
+
+def race_verdicts(laps_by_driver: dict[str, list[dict]], total_laps: int) -> list[str]:
+    """Conclusions code can draw itself, so a model cannot get them backwards.
+
+    laps_by_driver maps a label (e.g. 'HAM') to that driver's race laps.
+    """
+    drivers = {name: as_rows(laps) for name, laps in laps_by_driver.items()}
+    drivers = {name: laps for name, laps in sorted(drivers.items()) if laps}
+    lines = [_driver_verdict(n, laps, total_laps) for n, laps in drivers.items()]
+    if len(drivers) < 2 or len(drivers) > 4:
+        return lines
+    stints = {n: _longest_by_compound(v, total_laps) for n, v in drivers.items()}
+    for (a, laps_a), (b, laps_b) in combinations(drivers.items(), 2):
+        (done_a, pos_a), (done_b, pos_b) = _finish(laps_a), _finish(laps_b)
+        if pos_a is not None and pos_b is not None:
+            # more laps beats a better position number held on an earlier lap
+            ahead = (-done_a, pos_a) < (-done_b, pos_b)
+            winner, loser = (a, b) if ahead else (b, a)
+            lines.append(f"{winner} finished AHEAD of {loser}.")
+        for compound in sorted(set(stints[a]) & set(stints[b])):
+            pair = (a, stints[a][compound]), (b, stints[b][compound])
+            lines.append(_deg_verdict(compound, *pair))
+    return lines
