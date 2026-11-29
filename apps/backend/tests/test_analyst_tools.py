@@ -116,6 +116,22 @@ def test_load_telemetry_warns_about_missing_throttle(seeded, box):
     assert (box.workspace.data / f"telemetry_{SK}_44_5.json").exists()
 
 
+def test_missing_telemetry_names_the_stored_laps(seeded, db_engine):
+    def nothing(sk, driver, lap):
+        raise LookupError("no telemetry artifact for that driver/lap")
+
+    workspace = Workspace()
+    box = ToolBox(
+        workspace,
+        FakeSandbox(),
+        conn_factory=db_engine.connect,
+        telemetry_reader=nothing,
+    )
+    out = box.call("load_telemetry", {"session_key": SK, "driver": "HAM", "lap": 9})
+    assert not out.ok and "No telemetry is stored for HAM" in out.text
+    workspace.cleanup()
+
+
 def test_load_context_reports_missing_data_honestly(seeded, box):
     out = box.call("load_context", {"session_key": SK})
     assert out.ok and "NO DATA" in out.text

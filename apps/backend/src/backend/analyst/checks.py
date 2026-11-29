@@ -11,9 +11,8 @@ from backend.analyst.tools import ToolBox
 from backend.f1lab import data, report, sanity
 from backend.f1lab.pace import is_missing
 from backend.f1lab.pit import pit_losses
+from backend.f1lab.report import MIN_R2
 
-# Below this a degradation fit explains too little of the lap-time spread.
-MIN_R2 = 0.3
 # Categories whose answer rests on degradation or pit-loss numbers.
 CHECKED = ("tyres", "strategy", "what_if")
 

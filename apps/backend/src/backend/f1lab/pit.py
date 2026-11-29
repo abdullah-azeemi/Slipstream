@@ -7,6 +7,7 @@ from statistics import fmean, median
 
 from backend.f1lab.pace import (
     FUEL_EFFECT_S_PER_LAP,
+    as_rows,
     clean_laps,
     fuel_correct,
     is_missing,
@@ -52,6 +53,7 @@ def pit_losses(
     a number: under SC/VSC/red the own-lap method is meaningless, so loss_s
     is None there. A stop with a missing lap time is still listed, without a loss.
     """
+    laps = as_rows(laps)
     by_lap = {lap["lap_number"]: lap for lap in laps}
     clean = fuel_correct(
         clean_laps(laps), total_laps, effect_s_per_lap=effect_s_per_lap

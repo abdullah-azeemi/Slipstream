@@ -24,11 +24,15 @@ from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 
+import structlog
+
 from backend.analyst import checker
 from backend.analyst.client import AnalystLLMError, ChatClient, Reply
 from backend.analyst.prompt import SYSTEM_PROMPT
 from backend.analyst.tools import TOOL_SCHEMAS, ToolBox, describe_call, parse_args
 from backend.analyst.facts import PreCall
+
+log = structlog.get_logger()
 
 Emit = Callable[[dict], None]
 # Extension point: return feedback text to make the model revise, or None to accept.
@@ -100,6 +104,21 @@ def _preload_messages(calls: list[PreCall]) -> list[dict]:
     return [asked, *results]
 
 
+def _add_verdicts(toolbox: ToolBox, results: list[dict]) -> None:
+    """Attach new code-computed conclusions to the latest lap-loading result."""
+    verdicts = getattr(toolbox, "verdicts", None)
+    if verdicts is None or not results:
+        return
+    try:
+        found = verdicts()
+    except Exception:  # extra help must never cost the user the answer
+        log.warning("analyst.verdicts_failed", exc_info=True)
+        return
+    if found:
+        # a tool result, so the number check counts these figures as computed
+        results[-1]["content"] = f"{results[-1]['content']}\n\n{found}"
+
+
 def _partial_answer(messages: list[dict]) -> str:
     """When no conclusion was written, show the latest results instead of nothing."""
     results = [
@@ -160,6 +179,7 @@ def run_analyst(
         {"role": "user", "content": question},
         *_preload_messages(preloaded or []),
     ]
+    _add_verdicts(toolbox, [m for m in messages if m.get("role") == "tool"])
     cost = 0.0
     answer: str | None = None
     reviewed = False
@@ -288,6 +308,7 @@ def run_analyst(
                 else:
                     results.update(run_one(item) for item in loaders)
                 results.update(run_one(item) for item in scripts)
+                first_result = len(messages)
                 for call, *_ in pending:
                     messages.append(
                         {
@@ -296,13 +317,23 @@ def run_analyst(
                             "content": results[call.id].text,  # type: ignore[attr-defined]
                         }
                     )
+                _add_verdicts(
+                    toolbox,
+                    [m for m in messages[first_result:] if m["role"] == "tool"],
+                )
                 rounds += 1 if answer is None else 0
 
             if answer is not None and check_numbers and not numbers_checked:
                 numbers_checked = True
                 unverified = checker.find_unverified(answer, messages)
+                impossible = checker.find_implausible(answer)
+                notes = []
                 if unverified:
-                    note = checker.feedback(unverified)
+                    notes.append(checker.feedback(unverified))
+                if impossible:
+                    notes.append(checker.implausible_feedback(impossible))
+                if notes:
+                    note = " ".join(notes)
                     record("thought", round=rounds, text=f"Number check: {note}")
                     messages.append(
                         {
@@ -344,6 +375,16 @@ def run_analyst(
         )  # fmt: skip
 
     unverified = checker.find_unverified(answer, messages) if check_numbers else []
+    impossible = checker.find_implausible(answer) if check_numbers else []
+    if impossible:
+        answer = checker.annotate_implausible(answer, impossible)
+        record(
+            "warning",
+            source="number_check",
+            severity="error",
+            code="implausible_values",
+            message=f"Physically impossible values: {', '.join(impossible)}",
+        )
     if unverified:
         answer = checker.annotate(answer, unverified)
         record(

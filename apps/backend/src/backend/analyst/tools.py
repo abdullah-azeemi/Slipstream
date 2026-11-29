@@ -125,7 +125,7 @@ TOOL_SCHEMAS: list[dict] = [
     ),
     _schema(
         "run_python",
-        "Run Python in an isolated sandbox (pandas, numpy, scipy, backend.f1lab; no network). Variables from earlier successful calls stay available. "
+        "Run Python in an isolated sandbox (only pandas, numpy, scipy and backend.f1lab; no matplotlib, no network). Variables from earlier successful calls stay available. "
         "Start the code with one comment line describing the step. Read staged files with load()/df(); "
         "print results; publish charts with emit_chart(echarts_option_dict, title).",
         {"code": {"type": "string"}},
@@ -184,7 +184,27 @@ class ToolBox:
         self.conn_factory = conn_factory
         self.telemetry_reader = telemetry_reader
         self.sandbox_timeout_s = sandbox_timeout_s
+        # race laps of each driver loaded so far: {session_key: {code: laps}}
+        self._race_laps: dict[int, dict[str, list[dict]]] = {}
+        self._race_length: dict[int, int] = {}
+        self._verdicts_seen: set[str] = set()
         self._history: list[str] = []  # successful scripts, replayed for persistence
+
+    def verdicts(self) -> str:
+        """Code-computed conclusions not yet shown to the model; "" when none."""
+        new = []
+        for key, drivers in list(self._race_laps.items()):
+            for line in report.race_verdicts(drivers, self._race_length[key]):
+                line = f"session {key}: {line}"
+                if line not in self._verdicts_seen:
+                    self._verdicts_seen.add(line)
+                    new.append(f"- {line}")
+        if not new:
+            return ""
+        return (
+            "CHECKED FACTS, computed by code. Your conclusion must agree with them:\n"
+            + "\n".join(new)
+        )
 
     def call(self, name: str, args: dict) -> ToolOutput:
         handlers: dict[str, Callable[..., ToolOutput]] = {
@@ -259,7 +279,8 @@ class ToolBox:
             ).scalar()
             if session_type != "R":
                 return ToolOutput(
-                    f"race_summary only works for races; this session is {session_type!r}",
+                    f"race_summary only works for races; this session is {session_type!r}. "
+                    "Use load_laps and compare the lap and sector times instead.",
                     ok=False,
                     title="Race summary",
                 )
@@ -322,6 +343,8 @@ class ToolBox:
             return ToolOutput(
                 "no lap data for that session/driver", ok=False, title="Laps"
             )
+        if number is not None:
+            self._remember_race_laps(session_key, number, drivers, laps)
         tag = f"{session_key}" + (f"_{number}" if number else "")
         laps_file, drivers_file = f"laps_{tag}.json", f"drivers_{session_key}.json"
         self.workspace.write_json(laps_file, laps)
@@ -337,11 +360,31 @@ class ToolBox:
             f"\n{READ_HINT}"
             f"\n{profile_rows(laps)}"
         )
+        if number is not None:
+            summary += f"\n{self._telemetry_note(session_key, number, str(driver))}"
         return ToolOutput(
             summary,
             title=f"Laps · {driver or 'all drivers'}",
             preview=f"{len(laps)} laps · race length {total}",
         )
+
+    def _remember_race_laps(
+        self, session_key: int, number: int, drivers: list[dict], laps: list[dict]
+    ) -> None:
+        with self.conn_factory() as conn:
+            session = conn.execute(
+                text(
+                    "SELECT session_type, (SELECT max(lap_number) FROM lap_times "
+                    "WHERE session_key = :sk) FROM sessions WHERE session_key = :sk"
+                ),
+                {"sk": session_key},
+            ).first()
+        if session is None or session[0] != "R":
+            return
+        code = next(d["abbreviation"] for d in drivers if d["driver_number"] == number)
+        # a lapped driver's own last lap is not the race length
+        self._race_length[session_key] = int(session[1])
+        self._race_laps.setdefault(session_key, {})[code] = laps
 
     def _load_telemetry(self, session_key: int, driver: str, lap: int) -> ToolOutput:
         with self.conn_factory() as conn:
@@ -353,7 +396,10 @@ class ToolBox:
         try:
             samples = self.telemetry_reader(session_key, number, lap)
         except LookupError as exc:
-            return ToolOutput(str(exc), ok=False, title=f"Telemetry · {driver} L{lap}")
+            note = self._telemetry_note(session_key, number, driver)
+            return ToolOutput(
+                f"{exc}. {note}", ok=False, title=f"Telemetry · {driver} L{lap}"
+            )
         name = f"telemetry_{session_key}_{number}_{lap}.json"
         self.workspace.write_json(name, samples)
         issues = sanity.check_telemetry(samples)
@@ -378,6 +424,24 @@ class ToolBox:
                 for i in issues
                 if i.code != "throttle_missing"
             ],
+        )
+
+    def _telemetry_note(self, session_key: int, number: int, who: str) -> str:
+        """Which laps can be loaded, so the model does not guess lap numbers."""
+        with self.conn_factory() as conn:
+            laps = list(
+                conn.execute(
+                    text(
+                        "SELECT lap_number FROM telemetry_artifacts "
+                        "WHERE session_key = :sk AND driver_number = :dn ORDER BY 1"
+                    ),
+                    {"sk": session_key, "dn": number},
+                ).scalars()
+            )
+        if not laps:
+            return f"No telemetry is stored for {who} in this session."
+        return (
+            f"Telemetry is stored for {who} only on laps: {', '.join(map(str, laps))}."
         )
 
     def _load_context(self, session_key: int) -> ToolOutput:
@@ -460,6 +524,11 @@ class ToolBox:
         if "read_json" in stderr or "FileNotFoundError" in stderr:
             hints.append(
                 f"Hint: {READ_HINT} Staged files: {', '.join(self.workspace.data_files())}."
+            )
+        if "ModuleNotFoundError" in stderr:
+            hints.append(
+                "Hint: only pandas, numpy, scipy and backend.f1lab are installed. "
+                "Remove that import; publish charts with emit_chart(option, title)."
             )
         if "NameError" in stderr:
             hints.append(
