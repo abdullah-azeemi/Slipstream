@@ -148,24 +148,22 @@ def purge_practice_sessions(engine, current_year: int, current_gp: str) -> int:
         if not session_keys:
             return 0
 
-        conn.execute(
-            text("DELETE FROM telemetry WHERE session_key = ANY(:session_keys)"),
-            {"session_keys": session_keys},
-        )
-        conn.execute(
-            text(
-                "DELETE FROM lap_telemetry_stats WHERE session_key = ANY(:session_keys)"
-            ),
-            {"session_keys": session_keys},
-        )
-        conn.execute(
-            text("DELETE FROM lap_times WHERE session_key = ANY(:session_keys)"),
-            {"session_keys": session_keys},
-        )
-        conn.execute(
-            text("DELETE FROM drivers WHERE session_key = ANY(:session_keys)"),
-            {"session_keys": session_keys},
-        )
+        # Every table with a foreign key to sessions must be cleared first. Read
+        # them from the catalog so a new table cannot break the purge again.
+        child_columns = conn.execute(
+            text("""
+            SELECT c.conrelid::regclass::text, quote_ident(a.attname)
+            FROM pg_constraint c
+            JOIN pg_attribute a
+              ON a.attrelid = c.conrelid AND a.attnum = c.conkey[1]
+            WHERE c.contype = 'f' AND c.confrelid = 'sessions'::regclass
+        """)
+        ).fetchall()
+        for table, column in child_columns:
+            conn.execute(
+                text(f"DELETE FROM {table} WHERE {column} = ANY(:session_keys)"),
+                {"session_keys": session_keys},
+            )
         conn.execute(
             text("DELETE FROM sessions WHERE session_key = ANY(:session_keys)"),
             {"session_keys": session_keys},
@@ -308,7 +306,9 @@ def ingest_session(year: int, gp_name: str, session_type: str) -> bool | None:
 def run_once() -> bool:
     current_year = datetime.now(timezone.utc).year
     engine = create_engine(settings.db_url)
-    lock_conn = engine.connect()
+    # Autocommit: otherwise the lock query opens a transaction that stays idle
+    # for the whole ingest, and Neon kills the connection (and the lock).
+    lock_conn = engine.connect().execution_options(isolation_level="AUTOCOMMIT")
     lock_acquired = False
 
     try:
@@ -376,8 +376,10 @@ def run_once() -> bool:
         if failed:
             raise RuntimeError(f"Failed to ingest {failed} completed session(s)")
 
-        if new_sessions > 0:
-            if latest_gp_ingested:
+        if new_sessions > 0 and latest_gp_ingested:
+            # Cleanup only: a failed purge must not hide the new sessions from
+            # the train job.
+            try:
                 deleted = purge_practice_sessions(
                     engine, current_year, latest_gp_ingested
                 )
@@ -385,6 +387,12 @@ def run_once() -> bool:
                     "auto_ingest.practice_purged",
                     gp=latest_gp_ingested,
                     deleted=deleted,
+                )
+            except Exception as e:
+                log.error(
+                    "auto_ingest.practice_purge_failed",
+                    gp=latest_gp_ingested,
+                    error=str(e),
                 )
 
         if stuck:
