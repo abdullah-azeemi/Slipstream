@@ -54,6 +54,9 @@ def test_run_once_fails_when_completed_session_ingestion_fails(monkeypatch):
         def close(self):
             self.closed = True
 
+        def execution_options(self, **_options):
+            return self
+
     class Engine:
         def __init__(self):
             self.connection = Connection()
@@ -106,6 +109,9 @@ def test_run_once_does_not_fail_when_session_data_not_ready(monkeypatch):
 
         def close(self):
             self.closed = True
+
+        def execution_options(self, **_options):
+            return self
 
     class Engine:
         def __init__(self):
@@ -168,6 +174,9 @@ def _stuck_run(monkeypatch, started):
         def close(self):
             pass
 
+        def execution_options(self, **_options):
+            return self
+
     class Engine:
         def connect(self):
             return Connection()
@@ -220,3 +229,53 @@ def test_main_still_writes_output_when_stuck(monkeypatch, tmp_path):
     except auto_ingest.IngestStuckError:
         pass
     assert output_file.read_text() == "new_sessions=true\n"
+
+
+def test_run_once_reports_new_sessions_when_practice_purge_fails(monkeypatch):
+    class Result:
+        def scalar(self):
+            return True
+
+    class Connection:
+        closed = False
+
+        def execute(self, _statement, _params):
+            return Result()
+
+        def close(self):
+            self.closed = True
+
+        def execution_options(self, **_options):
+            return self
+
+    class Engine:
+        connection = Connection()
+
+        def connect(self):
+            return self.connection
+
+        def dispose(self):
+            pass
+
+    def failing_purge(_engine, _year, _gp):
+        raise RuntimeError("foreign key violation")
+
+    monkeypatch.setattr(auto_ingest, "create_engine", lambda _url: Engine())
+    monkeypatch.setattr(auto_ingest, "get_ingested_sessions", lambda _engine: set())
+    monkeypatch.setattr(
+        auto_ingest,
+        "get_fastf1_schedule",
+        lambda _year: [{"gp_name": "Test Grand Prix", "event_format": "conventional"}],
+    )
+    monkeypatch.setattr(
+        auto_ingest, "sessions_for_event", lambda _event: [("R", False)]
+    )
+    monkeypatch.setattr(
+        auto_ingest, "session_has_completed", lambda _year, _event, _session: True
+    )
+    monkeypatch.setattr(
+        auto_ingest, "ingest_session", lambda _year, _gp, _session: True
+    )
+    monkeypatch.setattr(auto_ingest, "purge_practice_sessions", failing_purge)
+
+    assert auto_ingest.run_once() is True
