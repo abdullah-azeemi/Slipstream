@@ -2,25 +2,11 @@
 
 import { getJson } from '@/lib/http'
 import { useEffect, useRef, useState, useCallback } from 'react'
+import { C } from '@/components/telemetry/telemetry-ui'
 
 const BASE = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:8000'
 
 // ── Design tokens (match telemetry page exactly) ──────────────────────────────
-const C = {
-  bg: '#F8F9FC',
-  surface: '#FFFFFF',
-  surfaceAlt: '#F5F7FB',
-  border: '#D9E3EF',
-  borderMid: '#C5D2E3',
-  textDim: '#7D8BA2',
-  textMid: '#56657C',
-  textSub: '#293A52',
-  textBright: '#13233D',
-  red: '#E8002D',
-  green: '#10B981',
-  gold: '#F59E0B',
-  teal: '#0EA5E9',
-} as const
 
 const PAD = { top: 16, right: 20, bottom: 32, left: 68 }
 
@@ -84,7 +70,7 @@ function tc(hex: string | null, name?: string | null): string {
   for (const [k, v] of Object.entries(map)) {
     if (name?.includes(k)) return v
   }
-  return '#7D8BA2'
+  return C.textDim
 }
 
 function fmtLap(ms: number | null): string {

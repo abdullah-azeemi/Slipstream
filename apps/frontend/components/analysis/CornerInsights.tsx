@@ -1,21 +1,7 @@
 'use client'
+import { C } from '@/components/telemetry/telemetry-ui'
 
 // ── Design tokens (matching telemetry page) ──────────────────────────────────
-const C = {
-  bg: '#F8F9FC',
-  surface: '#FFFFFF',
-  surfaceAlt: '#F5F7FB',
-  border: '#D9E3EF',
-  borderMid: '#C5D2E3',
-  textDim: '#7D8BA2',
-  textMid: '#56657C',
-  textSub: '#293A52',
-  textBright: '#13233D',
-  red: '#E8002D',
-  green: '#10B981',
-  purple: '#6E56CF',
-  gold: '#F59E0B',
-} as const
 
 // ── Types ────────────────────────────────────────────────────────────────────
 export type Insight = {

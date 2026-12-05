@@ -1,6 +1,7 @@
 'use client'
 
 import React from 'react'
+import { C } from '@/components/telemetry/telemetry-ui'
 
 interface PerformanceMatrixProps {
   bestLap: string | number
@@ -12,17 +13,6 @@ interface PerformanceMatrixProps {
   accentColor: string
 }
 
-const C = {
-  textDim: '#7D8BA2',
-  textSub: '#293A52',
-  textBright: '#13233D',
-  border: '#D9E3EF',
-  surface: '#FFFFFF',
-  red: '#E8002D',
-  gold: '#C98A27',
-  purple: '#6E56CF',
-  green: '#10B981',
-} as const
 
 export default function PerformanceMatrix({
   bestLap,

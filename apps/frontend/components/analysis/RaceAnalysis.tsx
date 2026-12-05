@@ -3,6 +3,7 @@
 import { getJson } from '@/lib/http'
 import { useEffect, useRef, useState, useCallback } from 'react'
 import { teamColour, formatLapTime } from '@/lib/utils'
+import { C } from '@/components/telemetry/telemetry-ui'
 
 const BASE = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:8000'
 
@@ -100,7 +101,7 @@ type DriverInfo = {
 const CHART_BG   = '#FFFFFF'
 const AXIS_COLOR = '#DCE6F5'
 const TEXT_DIM   = '#7A8CA5'
-const TEXT_MID   = '#56657C'
+const TEXT_MID   = C.textMid
 const CROSSHAIR  = 'rgba(20,35,60,0.16)'
 
 const COMPOUND_COLOUR: Record<string, string> = {
@@ -617,9 +618,9 @@ export default function RaceAnalysis({
             </div>
             <div style={{ marginTop: '8px', display: 'flex', gap: '10px', flexWrap: 'wrap', fontSize: '12px', color: TEXT_MID, fontWeight: 600 }}>
               <span>{sessionName}</span>
-              <span style={{ color: '#CBD5E1' }}>•</span>
+              <span style={{ color: C.borderMid }}>•</span>
               <span>{maxLap} laps</span>
-              <span style={{ color: '#CBD5E1' }}>•</span>
+              <span style={{ color: C.borderMid }}>•</span>
               <span>Select up to 4 drivers</span>
             </div>
           </div>

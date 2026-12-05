@@ -1,6 +1,7 @@
 'use client'
 
 import React from 'react'
+import { C } from '@/components/telemetry/telemetry-ui'
 
 interface SectorCardProps {
   label: string
@@ -9,15 +10,6 @@ interface SectorCardProps {
   color: string
 }
 
-const C = {
-  textDim: '#7D8BA2',
-  textSub: '#293A52',
-  textBright: '#13233D',
-  border: '#D9E3EF',
-  surface: '#FFFFFF',
-  green: '#10B981',
-  red: '#E8002D',
-} as const
 
 export default function SectorCard({ label, time, delta, color }: SectorCardProps) {
   const isNegative = typeof delta === 'number' ? delta < 0 : String(delta).startsWith('-')

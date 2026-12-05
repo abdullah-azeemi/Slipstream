@@ -1,4 +1,5 @@
 'use client'
+import { C } from '@/components/telemetry/telemetry-ui'
 
 // ── "Where the lap was won" ───────────────────────────────────────────────────
 // Distance-aligned story of a qualifying duel: real per-sector deltas, a
@@ -7,19 +8,6 @@
 // auto-generated verdict. Pure frontend — consumes the interpolated telemetry
 // the page already holds, so it needs no extra API call.
 
-const C = {
-  surface: '#FFFFFF',
-  surfaceAlt: '#F5F7FB',
-  border: '#D9E3EF',
-  borderMid: '#C5D2E3',
-  textDim: '#7D8BA2',
-  textMid: '#56657C',
-  textSub: '#293A52',
-  textBright: '#13233D',
-  red: '#E8002D',
-  green: '#10B981',
-  gold: '#F59E0B',
-} as const
 
 export type LapStoryDriver = {
   abbr: string
@@ -312,12 +300,12 @@ function Row({
     <>
       <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
         <div style={{ width: 8, height: 8, borderRadius: '50%', background: s.colour }} />
-        <span style={{ fontSize: 12, fontFamily: 'var(--font-geist-mono), ui-monospace, monospace', fontWeight: 700, color: '#13233D' }}>{s.abbr}</span>
+        <span style={{ fontSize: 12, fontFamily: 'var(--font-geist-mono), ui-monospace, monospace', fontWeight: 700, color: C.textBright }}>{s.abbr}</span>
       </div>
-      <span style={{ fontSize: 12, fontFamily: 'var(--font-geist-mono), ui-monospace, monospace', fontWeight: isApexLeader ? 800 : 500, color: isApexLeader ? '#10B981' : '#56657C', textAlign: 'right' }}>
+      <span style={{ fontSize: 12, fontFamily: 'var(--font-geist-mono), ui-monospace, monospace', fontWeight: isApexLeader ? 800 : 500, color: isApexLeader ? '#10B981' : C.textMid, textAlign: 'right' }}>
         {s.minSpeed}
       </span>
-      <span style={{ fontSize: 12, fontFamily: 'var(--font-geist-mono), ui-monospace, monospace', fontWeight: 500, color: '#56657C', textAlign: 'right' }}>
+      <span style={{ fontSize: 12, fontFamily: 'var(--font-geist-mono), ui-monospace, monospace', fontWeight: 500, color: C.textMid, textAlign: 'right' }}>
         {s.topSpeed}
       </span>
     </>

@@ -3,25 +3,10 @@ import { useEffect, useState } from 'react'
 import { telemetryApi } from '@/lib/api'
 import { teamColour } from '@/lib/utils'
 import type { DriverTelemetryStats } from '@/types/f1'
+import { C as UI } from '@/components/telemetry/telemetry-ui'
 
 // ── Design tokens (light theme) ───────────────────────────────────────────────
-const C = {
-  bg: '#EEF3F9',
-  surface: '#F8FBFE',
-  border: '#D9E3EF',
-  borderMid: '#C5D2E3',
-  textDim: '#7D8BA2',
-  textMid: '#56657C',
-  textSub: '#293A52',
-  textBright: '#13233D',
-  red: '#E8002D',
-  green: '#10B981',
-  purple: '#6E56CF',
-  gold: '#C98A27',
-  rankBest: '#10B981',
-  rankMid: '#64748B',
-  rankWorst: '#E8002D',
-} as const
+const C = { ...UI, bg: UI.surfaceAlt, surface: UI.surfaceAlt, rankBest: UI.green, rankMid: UI.textMid, rankWorst: UI.red } as const
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 interface Props {
