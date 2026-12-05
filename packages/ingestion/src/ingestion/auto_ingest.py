@@ -303,6 +303,43 @@ def ingest_session(year: int, gp_name: str, session_type: str) -> bool | None:
         return False
 
 
+def fill_missing_telemetry(year: int) -> int:
+    """Store OpenF1 lap telemetry for sessions of the year that have none.
+
+    The OpenF1 fallback ingests laps but no telemetry, so this pass fills those
+    sessions, and retries any that failed on an earlier run. Never raises: the
+    laps are already stored, and a missing trace must not fail the job.
+    """
+    if settings.telemetry_storage_mode.strip().lower() != "files":
+        log.info("auto_ingest.telemetry_fill_skipped", reason="storage mode not files")
+        return 0
+
+    from ingestion import openf1_telemetry
+
+    filled = 0
+    try:
+        missing = openf1_telemetry.missing_sessions(year)
+    except Exception as e:
+        log.error("auto_ingest.telemetry_fill_failed", error=str(e))
+        return 0
+    for session in missing:
+        label = {"gp": session["gp_name"], "session": session["session_type"]}
+        try:
+            laps = openf1_telemetry.store_session(
+                session["session_key"], session["session_type"]
+            )
+        except openf1_telemetry.of1.OpenF1Restricted as e:
+            # A live session is running; the next run retries.
+            log.warning("auto_ingest.telemetry_fill_blocked", error=str(e), **label)
+            break
+        except Exception as e:
+            log.error("auto_ingest.telemetry_fill_failed", error=str(e), **label)
+            continue
+        log.info("auto_ingest.telemetry_filled", laps=laps, **label)
+        filled += bool(laps)
+    return filled
+
+
 def run_once() -> bool:
     current_year = datetime.now(timezone.utc).year
     engine = create_engine(settings.db_url)
@@ -364,6 +401,8 @@ def run_once() -> bool:
                         stuck.append(f"{current_year} {gp_name} {session_type}")
                 else:
                     failed += 1
+
+        fill_missing_telemetry(current_year)
 
         log.info(
             "auto_ingest.done",
