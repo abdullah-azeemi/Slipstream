@@ -4,6 +4,7 @@ import { getJson } from '@/lib/http'
 import { useEffect, useRef, useState } from 'react'
 import { teamColour } from '@/lib/utils'
 import type { InsightsData } from './CornerInsights'
+import { C } from '@/components/telemetry/telemetry-ui'
 
 export type { InsightsData }
 
@@ -152,7 +153,7 @@ export default function BrakingAnalysis({
     if (!ctx) return
 
     ctx.clearRect(0, 0, W, H)
-    ctx.fillStyle = '#F8F9FC'
+    ctx.fillStyle = C.surfaceAlt
     ctx.fillRect(0, 0, W, H)
 
     const points = trackPath?.x.length && trackPath.x.length === trackPath.y.length && trackPath.x.length > 1
@@ -185,7 +186,7 @@ export default function BrakingAnalysis({
     const [driverAKey, driverBKey] = data.driver_keys
 
     ctx.lineWidth = 3.5
-    ctx.strokeStyle = '#111827'
+    ctx.strokeStyle = C.textBright
     ctx.lineJoin = 'round'
     ctx.lineCap = 'round'
     ctx.beginPath()
@@ -266,7 +267,7 @@ export default function BrakingAnalysis({
   if (drivers.length < 2 || loading || error || !data) {
     if (loading) {
       return (
-        <div style={{ padding: 20, border: '1px solid #D9E3EF', borderRadius: 18, background: '#FFFFFF', color: '#7D8BA2', fontFamily: 'inherit', fontSize: 12 }}>
+        <div style={{ padding: 20, border: `1px solid ${C.border}`, borderRadius: 18, background: '#FFFFFF', color: C.textDim, fontFamily: 'inherit', fontSize: 12 }}>
           Loading braking analysis...
         </div>
       )
@@ -290,7 +291,7 @@ export default function BrakingAnalysis({
   const c0 = teamColour(d0.team_colour, d0.team_name)
   const c1 = teamColour(d1.team_colour, d1.team_name)
   const sameColour = c0.toLowerCase() === c1.toLowerCase()
-  const altC1 = sameColour ? '#111827' : c1
+  const altC1 = sameColour ? C.textBright : c1
 
   const corners = data.matched_corners
     .filter(c => c.delta)
@@ -301,19 +302,19 @@ export default function BrakingAnalysis({
   const d1Wins = data.matched_corners.filter(c => (c.delta?.brake_point_m ?? 0) > 0).length
 
   return (
-    <div style={{ background: '#FFFFFF', border: '1px solid #D9E3EF', borderRadius: compact ? 16 : 18, overflow: 'hidden', boxShadow: '0 8px 24px rgba(19,35,61,0.04)', height: '100%' }}>
-      <div style={{ padding: compact ? '12px 14px' : '14px 18px', borderBottom: '1px solid #D9E3EF', display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'center' }}>
+    <div style={{ background: '#FFFFFF', border: `1px solid ${C.border}`, borderRadius: compact ? 16 : 18, overflow: 'hidden', boxShadow: '0 8px 24px rgba(19,35,61,0.04)', height: '100%' }}>
+      <div style={{ padding: compact ? '12px 14px' : '14px 18px', borderBottom: `1px solid ${C.border}`, display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'center' }}>
         <div>
-          <div style={{ fontSize: compact ? 13 : 14, fontFamily: 'inherit', fontWeight: 700, color: '#13233D' }}>Braking Analysis</div>
-          <div style={{ fontSize: compact ? 10 : 11, fontFamily: 'inherit', color: '#56657C', marginTop: 2, lineHeight: 1.35 }}>
+          <div style={{ fontSize: compact ? 13 : 14, fontFamily: 'inherit', fontWeight: 700, color: C.textBright }}>Braking Analysis</div>
+          <div style={{ fontSize: compact ? 10 : 11, fontFamily: 'inherit', color: C.textMid, marginTop: 2, lineHeight: 1.35 }}>
             Compare where each driver brakes, slows, and exits the corner.
           </div>
         </div>
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-          <span style={{ fontSize: 12, fontFamily: 'var(--font-geist-mono), ui-monospace, monospace', color: '#13233D', background: `${c0}14`, border: `1px solid ${c0}2A`, borderRadius: 999, padding: compact ? '4px 8px' : '6px 10px' }}>
+          <span style={{ fontSize: 12, fontFamily: 'var(--font-geist-mono), ui-monospace, monospace', color: C.textBright, background: `${c0}14`, border: `1px solid ${c0}2A`, borderRadius: 999, padding: compact ? '4px 8px' : '6px 10px' }}>
             {d0.abbreviation}: {d0Wins}/{total}
           </span>
-          <span style={{ fontSize: 12, fontFamily: 'var(--font-geist-mono), ui-monospace, monospace', color: '#13233D', background: `${altC1}14`, border: `1px solid ${altC1}2A`, borderRadius: 999, padding: compact ? '4px 8px' : '6px 10px' }}>
+          <span style={{ fontSize: 12, fontFamily: 'var(--font-geist-mono), ui-monospace, monospace', color: C.textBright, background: `${altC1}14`, border: `1px solid ${altC1}2A`, borderRadius: 999, padding: compact ? '4px 8px' : '6px 10px' }}>
             {d1.abbreviation}: {d1Wins}/{total}
           </span>
         </div>
@@ -321,7 +322,7 @@ export default function BrakingAnalysis({
 
       <div style={{ padding: compact ? 14 : 18 }}>
         <div style={{ position: 'relative' }} onMouseMove={handleMove} onMouseLeave={() => setHoveredCornerNumber(null)}>
-          <canvas ref={canvasRef} style={{ display: 'block', width: '100%', borderRadius: 14, border: '1px solid #E2E8F0', background: '#F8F9FC' }} />
+          <canvas ref={canvasRef} style={{ display: 'block', width: '100%', borderRadius: 14, border: `1px solid ${C.border}`, background: C.surfaceAlt }} />
           <div style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}>
             {callouts.filter(callout => hoveredCornerNumber === callout.corner.corner_number).map(({ x, y, side, corner, entries, exits }) => (
               <div
@@ -336,24 +337,24 @@ export default function BrakingAnalysis({
                   minWidth: compact ? 96 : 112,
                   maxWidth: compact ? 120 : 132,
                   background: 'rgba(255,255,255,0.96)',
-                  border: '1px solid #D9E3EF',
+                  border: `1px solid ${C.border}`,
                   borderRadius: compact ? 10 : 12,
                   padding: compact ? '5px 7px' : '6px 8px',
                   boxShadow: '0 8px 20px rgba(19,35,61,0.08)',
                 }}
               >
-                <div style={{ fontSize: 12, fontFamily: 'inherit', fontWeight: 700, color: '#7D8BA2', letterSpacing: '0.08em', textTransform: 'uppercase', marginBottom: 4 }}>
+                <div style={{ fontSize: 12, fontFamily: 'inherit', fontWeight: 700, color: C.textDim, letterSpacing: '0.08em', textTransform: 'uppercase', marginBottom: 4 }}>
                   C{corner.corner_number}
                 </div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 2, fontSize: compact ? 9 : 10, fontFamily: 'var(--font-geist-mono), ui-monospace, monospace', color: '#13233D' }}>
-                  <div style={{ color: '#56657C', marginBottom: 1 }}>Entry</div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 2, fontSize: compact ? 9 : 10, fontFamily: 'var(--font-geist-mono), ui-monospace, monospace', color: C.textBright }}>
+                  <div style={{ color: C.textMid, marginBottom: 1 }}>Entry</div>
                   {entries.slice(0, compact ? 4 : 2).map(item => (
                     <div key={`${corner.corner_number}-entry-${item.abbr}`} style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
                       <span style={{ color: item.colour, fontWeight: 700 }}>{item.abbr}</span>
                       <span style={{ color: item.colour, fontWeight: 700 }}>{item.value.toFixed(1)}m</span>
                     </div>
                   ))}
-                  <div style={{ color: '#56657C', marginTop: 3, marginBottom: 1 }}>Exit</div>
+                  <div style={{ color: C.textMid, marginTop: 3, marginBottom: 1 }}>Exit</div>
                   {exits.slice(0, compact ? 4 : 2).map(item => (
                     <div key={`${corner.corner_number}-exit-${item.abbr}`} style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
                       <span style={{ color: item.colour, fontWeight: 700 }}>{item.abbr}</span>
@@ -374,8 +375,8 @@ export default function BrakingAnalysis({
           </div>
         )}
 
-        <div style={{ marginTop: 14, borderTop: '1px solid #D9E3EF', paddingTop: 12, overflowX: 'auto' }}>
-          <div style={{ display: 'grid', gridTemplateColumns: compact ? '48px 1fr 1fr 48px' : '56px 1fr 1fr 1fr 1fr', minWidth: compact ? 'auto' : 480, gap: 8, fontSize: 12, fontFamily: 'inherit', fontWeight: 600, letterSpacing: '0.1em', color: '#7D8BA2', textTransform: 'uppercase', marginBottom: 8 }}>
+        <div style={{ marginTop: 14, borderTop: `1px solid ${C.border}`, paddingTop: 12, overflowX: 'auto' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: compact ? '48px 1fr 1fr 48px' : '56px 1fr 1fr 1fr 1fr', minWidth: compact ? 'auto' : 480, gap: 8, fontSize: 12, fontFamily: 'inherit', fontWeight: 600, letterSpacing: '0.1em', color: C.textDim, textTransform: 'uppercase', marginBottom: 8 }}>
             <div>Corner</div>
             <div>Driver</div>
             <div>Entry</div>
@@ -384,9 +385,9 @@ export default function BrakingAnalysis({
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8, minWidth: compact ? 'auto' : 480 }}>
             {corners.map(corner => (
-              <div key={corner.corner_number} style={{ display: 'grid', gridTemplateColumns: compact ? '48px 1fr 1fr 48px' : '56px 1fr 1fr 1fr 1fr', gap: 8, alignItems: 'center', fontSize: compact ? 10 : 11, fontFamily: 'var(--font-geist-mono), ui-monospace, monospace', color: '#13233D' }}>
+              <div key={corner.corner_number} style={{ display: 'grid', gridTemplateColumns: compact ? '48px 1fr 1fr 48px' : '56px 1fr 1fr 1fr 1fr', gap: 8, alignItems: 'center', fontSize: compact ? 10 : 11, fontFamily: 'var(--font-geist-mono), ui-monospace, monospace', color: C.textBright }}>
                 <div style={{ fontWeight: 700 }}>C{corner.corner_number}</div>
-                <div style={{ color: '#56657C' }}>{d0.abbreviation} / {d1.abbreviation}</div>
+                <div style={{ color: C.textMid }}>{d0.abbreviation} / {d1.abbreviation}</div>
                 <div>
                   <div style={{ color: c0 }}>{(corner.drivers[data.driver_keys[0]]?.brake_point_dist_m ?? 0).toFixed(1)}m</div>
                   <div style={{ color: altC1 }}>{(corner.drivers[data.driver_keys[1]]?.brake_point_dist_m ?? 0).toFixed(1)}m</div>
@@ -411,11 +412,11 @@ export default function BrakingAnalysis({
 
 function Metric({ label, value }: { label: string; value: string }) {
   return (
-    <div style={{ border: '1px solid #D9E3EF', borderRadius: 14, background: '#F8FBFE', padding: '10px 12px' }}>
-      <div style={{ fontSize: 12, fontFamily: 'inherit', fontWeight: 700, color: '#7D8BA2', letterSpacing: '0.1em', textTransform: 'uppercase', marginBottom: 6 }}>
+    <div style={{ border: `1px solid ${C.border}`, borderRadius: 14, background: '#F8FBFE', padding: '10px 12px' }}>
+      <div style={{ fontSize: 12, fontFamily: 'inherit', fontWeight: 700, color: C.textDim, letterSpacing: '0.1em', textTransform: 'uppercase', marginBottom: 6 }}>
         {label}
       </div>
-      <div style={{ fontSize: 12, fontFamily: 'var(--font-geist-mono), ui-monospace, monospace', fontWeight: 700, color: '#13233D' }}>
+      <div style={{ fontSize: 12, fontFamily: 'var(--font-geist-mono), ui-monospace, monospace', fontWeight: 700, color: C.textBright }}>
         {value}
       </div>
     </div>

@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from 'react'
 import { formatLapTime } from '@/lib/utils'
+import { C } from '@/components/telemetry/telemetry-ui'
 
 export type ChartLap = {
   lap_number: number
@@ -141,12 +142,12 @@ export default function LapEvolutionChart({
           ))}
 
           {yTicks.map(ms => (
-            <text key={`yt${ms}`} x={PAD.left - 8} y={scaleY(ms) + 3} textAnchor="end" fontSize="12" fontFamily="var(--font-geist-mono), ui-monospace, monospace" fill="#9CA3AF">
+            <text key={`yt${ms}`} x={PAD.left - 8} y={scaleY(ms) + 3} textAnchor="end" fontSize="12" fontFamily="var(--font-geist-mono), ui-monospace, monospace" fill={C.textDim}>
               {formatLapTime(Math.round(ms))}
             </text>
           ))}
           {xTicks.map(lap => (
-            <text key={`xt${lap}`} x={scaleX(lap)} y={HEIGHT - PAD.bottom + 16} textAnchor="middle" fontSize="12" fontFamily="var(--font-geist-mono), ui-monospace, monospace" fill="#9CA3AF">
+            <text key={`xt${lap}`} x={scaleX(lap)} y={HEIGHT - PAD.bottom + 16} textAnchor="middle" fontSize="12" fontFamily="var(--font-geist-mono), ui-monospace, monospace" fill={C.textDim}>
               {lap}
             </text>
           ))}
@@ -200,11 +201,11 @@ export default function LapEvolutionChart({
             position: 'absolute',
             left: `${Math.min(Math.max((tooltipX / WIDTH) * 100, 4), 70)}%`,
             top: 36,
-            background: '#FFFFFF', border: '1px solid #E5E7EB', borderRadius: 12,
+            background: '#FFFFFF', border: `1px solid ${C.border}`, borderRadius: 12,
             boxShadow: '0 12px 28px rgba(17,24,39,0.12)', padding: '10px 12px', minWidth: 170,
             pointerEvents: 'none', zIndex: 5, maxHeight: 320, overflow: 'hidden',
           }}>
-            <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', color: '#9CA3AF', marginBottom: 8, fontFamily: 'var(--font-geist-mono), ui-monospace, monospace' }}>
+            <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', color: C.textDim, marginBottom: 8, fontFamily: 'var(--font-geist-mono), ui-monospace, monospace' }}>
               Lap {tooltipLap}
             </div>
             {tooltipPts.map(p => {
@@ -212,14 +213,14 @@ export default function LapEvolutionChart({
               const delta = (p.ms ?? 0) - bestAtLap
               return (
                 <div key={p.abbr} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 14, padding: '3px 0' }}>
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 600, color: '#111827', fontFamily: 'inherit' }}>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 600, color: C.textBright, fontFamily: 'inherit' }}>
                     <span style={{ width: 7, height: 7, borderRadius: '50%', background: p.color, display: 'inline-block' }} />
                     {p.abbr}
                   </span>
-                  <span style={{ fontSize: 12, fontWeight: 700, fontFamily: 'var(--font-geist-mono), ui-monospace, monospace', color: '#111827' }}>
+                  <span style={{ fontSize: 12, fontWeight: 700, fontFamily: 'var(--font-geist-mono), ui-monospace, monospace', color: C.textBright }}>
                     {formatLapTime(p.ms)}
                   </span>
-                  <span style={{ fontSize: 12, fontFamily: 'var(--font-geist-mono), ui-monospace, monospace', color: delta === 0 ? '#9CA3AF' : '#B45309', minWidth: 52, textAlign: 'right' }}>
+                  <span style={{ fontSize: 12, fontFamily: 'var(--font-geist-mono), ui-monospace, monospace', color: delta === 0 ? C.textDim : '#B45309', minWidth: 52, textAlign: 'right' }}>
                     {delta === 0 ? 'best' : `+${(delta / 1000).toFixed(3)}s`}
                   </span>
                 </div>
@@ -232,7 +233,7 @@ export default function LapEvolutionChart({
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12, marginTop: 12 }}>
         <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
           {Object.entries(COMPOUND_DOT).map(([key, val]) => (
-            <span key={key} style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 9.5, fontWeight: 600, color: '#9CA3AF', fontFamily: 'var(--font-geist-mono), ui-monospace, monospace', textTransform: 'uppercase' }}>
+            <span key={key} style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 9.5, fontWeight: 600, color: C.textDim, fontFamily: 'var(--font-geist-mono), ui-monospace, monospace', textTransform: 'uppercase' }}>
               <span style={{ width: 9, height: 9, borderRadius: '50%', background: '#FFF', border: `2px solid ${val}`, display: 'inline-block' }} />
               {key}
             </span>

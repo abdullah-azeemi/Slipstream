@@ -41,8 +41,8 @@ import type { InsightsData } from '@/components/analysis/BrakingAnalysis'
 const LapTimeDistribution = dynamic(() => import('@/components/analysis/LapTimeDistribution'), {
   ssr: false,
   loading: () => (
-    <div style={{ padding: 20, border: '1px solid #D9E3EF', borderRadius: 18, background: '#FFFFFF' }}>
-      <div style={{ fontSize: 12, color: '#7D8BA2', fontFamily: 'inherit' }}>Loading lap data...</div>
+    <div style={{ padding: 20, border: `1px solid ${C.border}`, borderRadius: 18, background: '#FFFFFF' }}>
+      <div style={{ fontSize: 12, color: C.textDim, fontFamily: 'inherit' }}>Loading lap data...</div>
     </div>
   ),
 })

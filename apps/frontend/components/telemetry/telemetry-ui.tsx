@@ -15,6 +15,7 @@ export const C = {
   green: '#10B981',
   purple: '#6E56CF',
   gold: '#F59E0B',
+  teal: '#0EA5E9',
   brake: '#E8002D',
   crosshair: 'rgba(10,10,10,0.12)',
 } as const

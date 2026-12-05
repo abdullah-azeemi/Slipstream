@@ -14,6 +14,7 @@ import {
   sessionTypeLabel,
 } from '@/lib/utils'
 import type { Session } from '@/types/f1'
+import { C } from '@/components/telemetry/telemetry-ui'
 
 type StintPace = {
   driver_number: number
@@ -53,7 +54,7 @@ function defaultHiddenState(drivers: ChartDriver[], defaultVisible: number): Rec
 
 function Empty({ message }: { message: string }) {
   return (
-    <div style={{ border: '1px dashed #D1D5DB', borderRadius: 16, padding: '28px 20px', textAlign: 'center', color: '#6B7280', fontFamily: 'inherit', fontSize: 12, lineHeight: 1.6 }}>
+    <div style={{ border: `1px dashed ${C.borderMid}`, borderRadius: 16, padding: '28px 20px', textAlign: 'center', color: C.textMid, fontFamily: 'inherit', fontSize: 12, lineHeight: 1.6 }}>
       {message}
     </div>
   )
@@ -80,8 +81,8 @@ function SessionStrip({ sessions, currentKey }: { sessions: Session[]; currentKe
             prefetch={false}
             style={{
               textDecoration: 'none', padding: '8px 14px', borderRadius: 999,
-              background: active ? '#111827' : '#FFFFFF', color: active ? '#FFFFFF' : '#374151',
-              border: `1px solid ${active ? '#111827' : '#E5E7EB'}`,
+              background: active ? C.textBright : '#FFFFFF', color: active ? '#FFFFFF' : C.textSub,
+              border: `1px solid ${active ? C.textBright : C.border}`,
               fontFamily: 'inherit', fontSize: 11.5, fontWeight: 700, whiteSpace: 'nowrap',
             }}
           >
@@ -104,14 +105,14 @@ function StintGantt({ stints, results, maxLap }: { stints: StintPace[]; results:
         return (
           <div key={result.driver_number}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 10, marginBottom: 7 }}>
-              <span style={{ fontSize: 12, fontWeight: 700, color: '#111827', fontFamily: 'inherit' }}>{result.abbreviation}</span>
-              <span style={{ fontSize: 10.5, color: '#6B7280', fontFamily: MONO, fontWeight: 600 }}>{gap}</span>
+              <span style={{ fontSize: 12, fontWeight: 700, color: C.textBright, fontFamily: 'inherit' }}>{result.abbreviation}</span>
+              <span style={{ fontSize: 10.5, color: C.textMid, fontFamily: MONO, fontWeight: 600 }}>{gap}</span>
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: '46px 1fr', gap: 10, alignItems: 'center' }}>
-              <div style={{ height: 26, borderRadius: 8, background: '#F3F4F6', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, color: '#6B7280', fontFamily: MONO }}>
+              <div style={{ height: 26, borderRadius: 8, background: C.surfaceAlt, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, color: C.textMid, fontFamily: MONO }}>
                 {result.total_laps} L
               </div>
-              <div style={{ display: 'flex', height: 26, borderRadius: 8, overflow: 'hidden', background: '#F3F4F6' }}>
+              <div style={{ display: 'flex', height: 26, borderRadius: 8, overflow: 'hidden', background: C.surfaceAlt }}>
                 {driverStints.length ? driverStints.map((stint, i) => {
                   const laps = Math.max(1, stint.end_lap - stint.start_lap + 1)
                   const w = `${(laps / Math.max(maxLap, 1)) * 100}%`
@@ -120,7 +121,7 @@ function StintGantt({ stints, results, maxLap }: { stints: StintPace[]; results:
                       key={`${stint.driver_number}-${stint.stint}-${i}`}
                       style={{
                         width: w, minWidth: '12%',
-                        background: COMPOUND_COLOURS[stint.compound] ?? '#CBD5E1',
+                        background: COMPOUND_COLOURS[stint.compound] ?? C.borderMid,
                         color: '#FFFFFF',
                         display: 'flex', alignItems: 'center', justifyContent: 'center',
                         fontSize: 12, fontWeight: 700, fontFamily: MONO, textTransform: 'uppercase',
@@ -131,7 +132,7 @@ function StintGantt({ stints, results, maxLap }: { stints: StintPace[]; results:
                     </div>
                   )
                 }) : (
-                  <div style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, color: '#9CA3AF' }}>
+                  <div style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, color: C.textDim }}>
                     No clean stint data
                   </div>
                 )}
@@ -193,14 +194,14 @@ function ConsistencyChart({ drivers, colors }: { drivers: ChartDriver[]; colors:
                 />
               )
             })}
-            <line x1="0" y1={H - 16} x2={W} y2={H - 16} stroke="#E5E7EB" strokeWidth="1" />
-            <text x={10} y={H - 30} fontSize="12" fontFamily={MONO} fill="#9CA3AF">{formatLapTime(d.max)}</text>
-            <text x={10} y={H - 4} fontSize="12" fontFamily={MONO} fill="#9CA3AF">{formatLapTime(d.min)}</text>
+            <line x1="0" y1={H - 16} x2={W} y2={H - 16} stroke={C.border} strokeWidth="1" />
+            <text x={10} y={H - 30} fontSize="12" fontFamily={MONO} fill={C.textDim}>{formatLapTime(d.max)}</text>
+            <text x={10} y={H - 4} fontSize="12" fontFamily={MONO} fill={C.textDim}>{formatLapTime(d.min)}</text>
           </svg>
-          <div style={{ marginTop: 8, fontSize: 12, fontWeight: 700, color: '#111827', fontFamily: 'inherit' }}>
+          <div style={{ marginTop: 8, fontSize: 12, fontWeight: 700, color: C.textBright, fontFamily: 'inherit' }}>
             {d.abbr}
           </div>
-          <div style={{ fontSize: 10.5, fontFamily: MONO, color: d.std != null ? '#0F766E' : '#9CA3AF', fontWeight: 700 }}>
+          <div style={{ fontSize: 10.5, fontFamily: MONO, color: d.std != null ? '#0F766E' : C.textDim, fontWeight: 700 }}>
             {d.std != null ? `±${(d.std / 1000).toFixed(3)}s` : '—'}
           </div>
         </div>
@@ -249,7 +250,7 @@ export default function RacePacePanel({
         right={<SessionStrip sessions={sessions} currentKey={currentKey} />}
       >
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginBottom: 16 }}>
-          <span style={{ fontSize: 12, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', color: '#9CA3AF', marginRight: 6 }}>
+          <span style={{ fontSize: 12, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', color: C.textDim, marginRight: 6 }}>
             Drivers
           </span>
           <button
@@ -257,8 +258,8 @@ export default function RacePacePanel({
             onClick={allShown ? reset : showAll}
             style={{
               padding: '5px 12px', borderRadius: 999, cursor: 'pointer',
-              background: allShown ? '#111827' : '#FFFFFF', color: allShown ? '#FFFFFF' : '#6B7280',
-              border: '1px solid #E5E7EB', fontFamily: 'inherit', fontSize: 12, fontWeight: 700,
+              background: allShown ? C.textBright : '#FFFFFF', color: allShown ? '#FFFFFF' : C.textMid,
+              border: `1px solid ${C.border}`, fontFamily: 'inherit', fontSize: 12, fontWeight: 700,
             }}
           >
             ALL
@@ -268,8 +269,8 @@ export default function RacePacePanel({
             onClick={reset}
             style={{
               padding: '5px 10px', borderRadius: 999, cursor: 'pointer',
-              background: '#FFFFFF', color: '#6B7280',
-              border: '1px solid #E5E7EB', fontFamily: 'inherit', fontSize: 12, fontWeight: 600,
+              background: '#FFFFFF', color: C.textMid,
+              border: `1px solid ${C.border}`, fontFamily: 'inherit', fontSize: 12, fontWeight: 600,
             }}
           >
             Reset
@@ -285,13 +286,13 @@ export default function RacePacePanel({
                 style={{
                   display: 'inline-flex', alignItems: 'center', gap: 5, padding: '5px 10px', borderRadius: 999,
                   cursor: 'pointer', background: '#FFFFFF',
-                  color: off ? '#9CA3AF' : color,
-                  border: `1px solid ${off ? '#E5E7EB' : color}`,
+                  color: off ? C.textDim : color,
+                  border: `1px solid ${off ? C.border : color}`,
                   fontFamily: 'inherit', fontSize: 12, fontWeight: 700,
                   opacity: off ? 0.55 : 1,
                 }}
               >
-                <span style={{ width: 7, height: 7, borderRadius: '50%', background: off ? '#D1D5DB' : color, display: 'inline-block' }} />
+                <span style={{ width: 7, height: 7, borderRadius: '50%', background: off ? C.borderMid : color, display: 'inline-block' }} />
                 {d.abbreviation}
               </button>
             )
@@ -313,7 +314,7 @@ export default function RacePacePanel({
           right={
             <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
               {Object.entries(COMPOUND_COLOURS).map(([key, val]) => (
-                <span key={key} style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 9.5, fontWeight: 700, color: '#6B7280', fontFamily: MONO, textTransform: 'uppercase' }}>
+                <span key={key} style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 9.5, fontWeight: 700, color: C.textMid, fontFamily: MONO, textTransform: 'uppercase' }}>
                   <span style={{ width: 10, height: 10, borderRadius: '50%', background: val, border: '1px solid rgba(0,0,0,0.12)', display: 'inline-block' }} />
                   {COMPOUND_LABEL[key] ?? key.slice(0, 3)}
                 </span>

@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, useCallback, useMemo } from 'react'
 import { teamColour, formatLapTime } from '@/lib/utils'
 import SectorCard from './SectorCard'
 import PerformanceMatrix from './PerformanceMatrix'
+import { C } from '@/components/telemetry/telemetry-ui'
 
 const BASE = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:8000'
 
@@ -86,8 +87,8 @@ type DriverInfo = {
 // ── Constants (Premium Dashboard Palette) ───────────────────────────────────
 
 const CHART_BG = '#FFFFFF'
-const TEXT_DIM = '#7D8BA2'
-const TEXT_DARK = '#13233D'
+const TEXT_DIM = C.textDim
+const TEXT_DARK = C.textBright
 
 const COMPOUND_COLOUR: Record<string, string> = {
   SOFT: '#E8002D', MEDIUM: '#FFD700', HARD: '#FFFFFF',
@@ -112,7 +113,7 @@ function Tooltip({ x, y, children }: { x: number; y: number; children: React.Rea
   return (
     <div style={{
       position: 'fixed', left: x, top: y, pointerEvents: 'none', zIndex: 9999,
-      background: '#FFFFFFEE', border: '1px solid #D9E3EF', borderRadius: '14px',
+      background: '#FFFFFFEE', border: `1px solid ${C.border}`, borderRadius: '14px',
       padding: '12px 16px', backdropFilter: 'blur(8px)', minWidth: '160px',
       boxShadow: '0 10px 40px rgba(0,0,0,0.1)'
     }}>
@@ -397,7 +398,7 @@ export default function PracticeAnalysis({
       const isZero = Math.abs(value) < 25
 
       ctx.beginPath()
-      ctx.strokeStyle = isZero ? '#13233D44' : '#EEF3F9'
+      ctx.strokeStyle = isZero ? '#13233D44' : C.surfaceAlt
       ctx.lineWidth = isZero ? 1.5 : 1
       ctx.moveTo(PAD.left, y)
       ctx.lineTo(PAD.left + cW, y)
@@ -528,14 +529,14 @@ export default function PracticeAnalysis({
   if (loading) return <div style={{ textAlign: 'center', padding: '100px', color: TEXT_DIM, fontFamily: 'Inter' }}>Initializing Dashboard...</div>
 
   return (
-    <div ref={containerRef} style={{ background: '#F8F9FC', minHeight: '100vh', padding: isMobile ? '12px' : '24px', fontFamily: 'inherit' }}>
+    <div ref={containerRef} style={{ background: C.surfaceAlt, minHeight: '100vh', padding: isMobile ? '12px' : '24px', fontFamily: 'inherit' }}>
 
       {/* ── Dashboard Header ─────────────────────────────────── */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: '32px' }}>
         <div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '8px' }}>
             <span style={{
-              background: '#13233D', color: '#fff', fontSize: '10px', padding: '4px 10px',
+              background: C.textBright, color: '#fff', fontSize: '10px', padding: '4px 10px',
               borderRadius: '6px', fontWeight: 700, letterSpacing: '0.05em'
             }}>
               {session?.session_type || 'FP'}
@@ -555,7 +556,7 @@ export default function PracticeAnalysis({
       </div>
 
       {/* ── Driver Filter ────────────────────────────────────── */}
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginBottom: '24px', background: '#FFFFFF', padding: '12px 16px', borderRadius: '16px', border: '1px solid #D9E3EF', alignItems: 'center' }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginBottom: '24px', background: '#FFFFFF', padding: '12px 16px', borderRadius: '16px', border: `1px solid ${C.border}`, alignItems: 'center' }}>
         <span style={{ fontSize: '11px', fontWeight: 700, color: TEXT_DIM, marginRight: '10px' }}>DRIVERS</span>
         {allDrivers.map(d => {
           const isSel = selected.includes(d.driver_number)
@@ -577,7 +578,7 @@ export default function PracticeAnalysis({
       <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 340px', gap: '24px', marginBottom: '24px' }}>
 
         {/* Left Col: Gap Analysis Chart */}
-        <div style={{ background: '#fff', border: '1px solid #D9E3EF', borderRadius: '24px', padding: '24px', position: 'relative' }}>
+        <div style={{ background: '#fff', border: `1px solid ${C.border}`, borderRadius: '24px', padding: '24px', position: 'relative' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '20px' }}>
             <h3 style={{ margin: 0, fontSize: '18px', fontWeight: 700, color: TEXT_DARK }}>Gap to Session Best</h3>
             <div style={{ display: 'flex', gap: '16px' }}>
@@ -626,8 +627,8 @@ export default function PracticeAnalysis({
       <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1.2fr', gap: '24px' }}>
 
         {/* Strategy Analysis */}
-        <div style={{ background: '#13233D', border: '1px solid #1A2E4B', borderRadius: '24px', padding: '24px', color: '#fff', boxShadow: '0 8px 32px rgba(19,35,61,0.2)' }}>
-          <h3 style={{ margin: 0, marginBottom: '20px', fontSize: '16px', fontWeight: 700, color: '#D9E3EF' }}>Compound Strategy Analysis</h3>
+        <div style={{ background: C.textBright, border: '1px solid #1A2E4B', borderRadius: '24px', padding: '24px', color: '#fff', boxShadow: '0 8px 32px rgba(19,35,61,0.2)' }}>
+          <h3 style={{ margin: 0, marginBottom: '20px', fontSize: '16px', fontWeight: 700, color: C.border }}>Compound Strategy Analysis</h3>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
             {compounds.slice(0, 4).map(team => {
               const mainCmp = Object.keys(team.compounds).sort((a, b) => team.compounds[b].laps - team.compounds[a].laps)[0]
@@ -638,7 +639,7 @@ export default function PracticeAnalysis({
                   <div style={{ flex: 1 }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px' }}>
                       <span style={{ fontSize: '13px', fontWeight: 700 }}>{team.team_name.split(' ')[0]} ({mainCmp})</span>
-                      <span style={{ fontSize: '11px', color: '#7D8BA2' }}>{data?.laps || 0} Laps • Best {formatLapTime(data?.best_ms)}</span>
+                      <span style={{ fontSize: '11px', color: C.textDim }}>{data?.laps || 0} Laps • Best {formatLapTime(data?.best_ms)}</span>
                     </div>
                     <div style={{ height: '8px', background: 'rgba(255,255,255,0.1)', borderRadius: '4px', overflow: 'hidden' }}>
                       <div style={{ width: `${Math.min((data?.laps || 0) * 4, 100)}%`, height: '100%', background: '#' + team.team_colour }} />
@@ -651,7 +652,7 @@ export default function PracticeAnalysis({
         </div>
 
         {/* Tyre Degradation Chart */}
-        <div style={{ background: '#fff', border: '1px solid #D9E3EF', borderRadius: '24px', padding: '24px' }}>
+        <div style={{ background: '#fff', border: `1px solid ${C.border}`, borderRadius: '24px', padding: '24px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '20px' }}>
             <div>
               <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 700, color: TEXT_DARK }}>Tyre Degradation Analysis</h3>
@@ -662,8 +663,8 @@ export default function PracticeAnalysis({
             <div style={{ display: 'flex', gap: '8px' }}>
               {Object.keys(tyreDeg).sort().map(c => (
                 <button key={c} onClick={() => setActiveDegCmp(c)} style={{
-                  padding: '4px 12px', borderRadius: '20px', border: '1px solid #D9E3EF',
-                  background: activeDegCmp === c ? '#13233D' : '#fff', color: activeDegCmp === c ? '#fff' : TEXT_DIM,
+                  padding: '4px 12px', borderRadius: '20px', border: `1px solid ${C.border}`,
+                  background: activeDegCmp === c ? C.textBright : '#fff', color: activeDegCmp === c ? '#fff' : TEXT_DIM,
                   fontSize: '11px', fontWeight: 700, cursor: 'pointer'
                 }}>{c}</button>
               ))}

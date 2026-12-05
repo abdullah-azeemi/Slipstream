@@ -4,17 +4,10 @@ import { getJson } from '@/lib/http'
 import React, { useEffect, useState, useMemo } from 'react'
 import ReactECharts from 'echarts-for-react'
 import { COMPOUND_COLOURS } from '@/lib/utils'
+import { C } from '@/components/telemetry/telemetry-ui'
 
 const BASE = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:8000'
 
-const C = {
-  surface: '#FFFFFF',
-  surfaceAlt: '#F5F7FB',
-  border: '#D9E3EF',
-  textDim: '#7D8BA2',
-  textMid: '#56657C',
-  textBright: '#13233D',
-} as const
 
 type LapEntry = {
   lap_number: number
@@ -122,13 +115,13 @@ export default function LapTimeDistribution({ sessionKey }: { sessionKey: number
         .filter(l => !l.deleted && l.lap_time_ms != null)
         .map(l => {
           const cmpd = (l.compound ?? '').toUpperCase()
-          const cColour = COMPOUND_COLOURS[cmpd] ?? '#9CA3AF'
+          const cColour = COMPOUND_COLOURS[cmpd] ?? C.textDim
           return {
             value: [x + (Math.random() - 0.5) * 0.28, l.lap_time_ms / 1000],
             itemStyle: {
               color: cColour,
               opacity: 0.85,
-              borderColor: cmpd === 'HARD' ? '#9CA3AF' : 'rgba(255,255,255,0.6)',
+              borderColor: cmpd === 'HARD' ? C.textDim : 'rgba(255,255,255,0.6)',
               borderWidth: cmpd === 'HARD' ? 1 : 0.5,
             },
             name: `Lap ${l.lap_number}`,
