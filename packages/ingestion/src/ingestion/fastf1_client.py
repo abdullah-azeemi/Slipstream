@@ -18,38 +18,28 @@ log = structlog.get_logger()
 
 
 def _segment_quali_laps(laps):
+    """(driver, lap) -> 1/2/3 for Q1/Q2/Q3.
+
+    FastF1 splits on the session status timeline, so a red flag does not start
+    a new part. A gap between lap starts is not a reliable boundary: Singapore
+    2026's breaks left gaps of under six minutes.
     """
-    Annotate qualifying laps with segment numbers:
-    1 = Q1, 2 = Q2, 3 = Q3.
-    """
-    if laps is None or laps.empty or "LapStartTime" not in laps:
+    if laps is None or laps.empty:
+        return {}
+    try:
+        parts = laps.split_qualifying_sessions()
+    except ValueError as exc:  # no session status data
+        log.warning("quali.split_unavailable", error=str(exc))
         return {}
 
-    all_laps = laps[["DriverNumber", "LapNumber", "LapStartTime"]].copy()
-    all_laps = all_laps.dropna(subset=["LapStartTime", "LapNumber", "DriverNumber"])
-    if all_laps.empty:
-        return {}
-
-    all_laps = all_laps.sort_values("LapStartTime")
-    all_laps["gap"] = all_laps["LapStartTime"].diff()
-    boundaries = all_laps[all_laps["gap"] > pd.Timedelta(minutes=5)][
-        "LapStartTime"
-    ].tolist()
-
-    def assign_segment(t):
-        if len(boundaries) == 0:
-            return 1
-        if t < boundaries[0]:
-            return 1
-        if len(boundaries) < 2 or t < boundaries[1]:
-            return 2
-        return 3
-
-    all_laps["segment"] = all_laps["LapStartTime"].apply(assign_segment)
-    return {
-        (str(row["DriverNumber"]), int(row["LapNumber"])): int(row["segment"])
-        for _, row in all_laps.iterrows()
-    }
+    segments = {}
+    for segment, part in enumerate(parts, start=1):
+        if part is None:  # that part was cancelled
+            continue
+        for driver, lap in zip(part["DriverNumber"], part["LapNumber"]):
+            if pd.notna(driver) and pd.notna(lap):
+                segments[(str(driver), int(lap))] = segment
+    return segments
 
 
 def fetch_session(year: int, gp: str, session_type: str) -> fastf1.core.Session:

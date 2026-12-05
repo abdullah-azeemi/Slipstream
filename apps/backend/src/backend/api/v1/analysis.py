@@ -1627,10 +1627,8 @@ def quali_segments(session_key: int):
     """
     Best lap per driver per qualifying segment (Q1, Q2, Q3).
 
-    Strategy: FastF1 does not populate SessionPart or Stint for qualifying.
-    We detect Q1/Q2/Q3 boundaries by finding gaps > 5 minutes in LapStartTime
-    across all drivers — these correspond to the mandatory red-flag breaks
-    between segments.
+    Uses lap_times.quali_segment when stored. Older sessions ingested before
+    that column existed are split with FastF1's split_qualifying_sessions().
 
     Returns:
         {
@@ -1643,10 +1641,6 @@ def quali_segments(session_key: int):
           },
           "boundaries": { "Q2_start_lap": int, "Q3_start_lap": int }
         }
-
-    Uses stored lap segment metadata when present. Falls back to FastF1-based
-    boundary detection only for older sessions that were ingested before
-    quali_segment existed.
     """
     import fastf1
     import pandas as pd
@@ -1760,35 +1754,24 @@ def quali_segments(session_key: int):
             )
             sess.load(telemetry=False, weather=False, messages=False)
 
-            all_laps = sess.laps[["DriverNumber", "LapNumber", "LapStartTime"]].copy()
-            all_laps = all_laps.dropna(subset=["LapStartTime"])
-            all_laps = all_laps.sort_values("LapStartTime")
-            all_laps["gap"] = all_laps["LapStartTime"].diff()
-            boundaries = all_laps[all_laps["gap"] > pd.Timedelta(minutes=5)][
-                "LapStartTime"
-            ].tolist()
-
-            def assign_segment(t):
-                if len(boundaries) == 0:
-                    return 1
-                if t < boundaries[0]:
-                    return 1
-                if len(boundaries) < 2 or t < boundaries[1]:
-                    return 2
-                return 3
-
-            all_laps["segment"] = all_laps["LapStartTime"].apply(assign_segment)
-            lap_segment_map = {
-                (str(row["DriverNumber"]), int(row["LapNumber"])): int(row["segment"])
-                for _, row in all_laps.iterrows()
-            }
-            q2_boundary_laps = all_laps[all_laps["segment"] == 2]["LapNumber"]
-            q3_boundary_laps = all_laps[all_laps["segment"] == 3]["LapNumber"]
-            q2_start = (
-                int(q2_boundary_laps.min()) if not q2_boundary_laps.empty else None
+            # Split on the session status timeline: red flags stay in their
+            # part, and short breaks do not merge two parts.
+            lap_segment_map = {}
+            for seg_num, part in enumerate(
+                sess.laps.split_qualifying_sessions(), start=1
+            ):
+                if part is None:
+                    continue
+                for dn, ln in zip(part["DriverNumber"], part["LapNumber"]):
+                    if pd.notna(ln):
+                        lap_segment_map[(str(dn), int(ln))] = seg_num
+            q2_start = min(
+                (ln for (_, ln), seg in lap_segment_map.items() if seg == 2),
+                default=None,
             )
-            q3_start = (
-                int(q3_boundary_laps.min()) if not q3_boundary_laps.empty else None
+            q3_start = min(
+                (ln for (_, ln), seg in lap_segment_map.items() if seg == 3),
+                default=None,
             )
         except Exception:
             lap_segment_map = {}

@@ -186,3 +186,19 @@ def test_cli_reports_restriction_instead_of_a_traceback(monkeypatch, capsys):
     code = openf1_ingest.main(["--year", "2026", "--gp", "Mexico City", "--session", "Q"])
     assert code == 2
     assert "Retry after the session ends" in capsys.readouterr().out
+
+
+def test_quali_segment_map_keeps_red_flag_in_its_part_and_splits_short_breaks():
+    # Singapore 2026 SQ shape: red flag in part 1, then a break under six minutes.
+    rc = [{"date": at(0), "qualifying_phase": 1, "message": "GREEN LIGHT - PIT EXIT OPEN"},
+          {"date": at(300), "qualifying_phase": 1, "message": "RED FLAG"},
+          {"date": at(900), "qualifying_phase": 1, "message": "GREEN LIGHT - PIT EXIT OPEN"},
+          {"date": at(1080), "qualifying_phase": 1, "message": "CHEQUERED FLAG"},
+          {"date": at(1420), "qualifying_phase": 2, "message": "GREEN LIGHT - PIT EXIT OPEN"},
+          {"date": at(2000), "qualifying_phase": 3, "message": "GREEN LIGHT - PIT EXIT OPEN"},
+          {"date": at(2100), "message": "no phase on this one"}]
+    laps = [_lap(1, 1, 100, 90.0), _lap(1, 2, 950, 90.0), _lap(1, 3, 1100, 90.0),
+            _lap(1, 4, 1425, 90.0), _lap(1, 5, 2050, 90.0),
+            {"driver_number": 1, "lap_number": 6, "date_start": None}]
+    assert oi.quali_segment_map(laps, rc) == {(1, 1): 1, (1, 2): 1, (1, 3): 1, (1, 4): 2, (1, 5): 3}
+    assert oi.quali_segment_map(laps, []) == {}

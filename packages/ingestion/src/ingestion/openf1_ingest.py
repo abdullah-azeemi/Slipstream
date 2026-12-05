@@ -340,6 +340,34 @@ def build_track_status_rows(
     return rows
 
 
+def quali_phases(rc: list[dict]) -> tuple[list[datetime], list[int]]:
+    """Times and values of race control's ``qualifying_phase`` (1/2/3), sorted.
+
+    Every message carries the phase it was sent in, and the value only moves on
+    at the next part's SESSION STARTED, so a red flag never looks like a new part.
+    """
+    phases = sorted(
+        (_dt(e["date"]), int(e["qualifying_phase"]))
+        for e in rc
+        if e.get("qualifying_phase") is not None and _dt(e.get("date"))
+    )
+    return [t for t, _ in phases], [v for _, v in phases]
+
+
+def quali_segment_map(laps: list[dict], rc: list[dict]) -> dict[tuple[int, int], int]:
+    """(driver_number, lap_number) -> the qualifying part the lap started in."""
+    times, vals = quali_phases(rc)
+    out: dict[tuple[int, int], int] = {}
+    for lap in laps:
+        start = _dt(lap.get("date_start"))
+        if not times or start is None or lap.get("driver_number") is None or lap.get("lap_number") is None:
+            continue
+        segment = _at(times, vals, start)
+        if segment is not None:
+            out[(int(lap["driver_number"]), int(lap["lap_number"]))] = segment
+    return out
+
+
 def build_laps(
     laps: list[dict],
     stints: list[dict],
@@ -383,13 +411,7 @@ def build_laps(
 
     deleted_laps = match_deletions(rc, by_driver)
 
-    phases = sorted(
-        (_dt(e["date"]), int(e["qualifying_phase"]))
-        for e in rc
-        if e.get("qualifying_phase") is not None and _dt(e.get("date"))
-    )
-    phase_times = [t for t, _ in phases]
-    phase_vals = [v for _, v in phases]
+    phase_times, phase_vals = quali_phases(rc)
 
     def track_code(start: datetime, end: datetime) -> str:
         for inc in incidents:
