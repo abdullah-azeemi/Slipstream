@@ -7,6 +7,7 @@ import {
   getWeekendRoundForSeason,
   groupSessionsIntoWeekends,
   pickPrimaryWeekendSession,
+  weekendTeamColour,
 } from '@/lib/session-weekends'
 import type { Session } from '@/types/f1'
 
@@ -85,5 +86,25 @@ describe('session weekend helpers', () => {
     expect(weekends).toHaveLength(3)
     expect(target?.gp_name).toBe('Chinese Grand Prix')
     expect(target ? getWeekendRoundForSeason(target, sessions) : null).toBe(2)
+  })
+})
+
+describe('weekendTeamColour', () => {
+  const base = { year: 2026, gp_name: 'Qatar Grand Prix', date_start: null } as unknown as Session
+
+  it('prefers the race winner over the pole sitter', () => {
+    const sessions = [
+      { ...base, session_key: 1, session_type: 'Q', pole_team_colour: '27F4D2' },
+      { ...base, session_key: 2, session_type: 'R', winner_team_colour: 'FF8000' },
+    ] as Session[]
+    expect(weekendTeamColour(sessions)).toBe('#FF8000')
+  })
+
+  it('falls back to the pole sitter before the race has run', () => {
+    expect(weekendTeamColour([{ ...base, session_key: 1, session_type: 'Q', pole_team_colour: '#27F4D2' }])).toBe('#27F4D2')
+  })
+
+  it('returns null when neither is known', () => {
+    expect(weekendTeamColour([{ ...base, session_key: 1, session_type: 'FP1' }])).toBeNull()
   })
 })

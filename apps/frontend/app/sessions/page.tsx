@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type CSSProperties } from 'react'
 import Link from 'next/link'
 import { ArrowRight, MagnifyingGlass } from '@phosphor-icons/react'
 import '@/components/landing/landing.css'
@@ -8,7 +8,8 @@ import { geist } from '@/components/landing/font'
 import { ToggleGroup } from '@/components/landing/Tabs'
 import { getSessionRoute } from '@/lib/session-routing'
 import { authedFetch } from '@/lib/auth-token'
-import { sessionTypeLabel } from '@/lib/utils'
+import { sessionTypeLabel, teamColour } from '@/lib/utils'
+import { weekendTeamColour } from '@/lib/session-weekends'
 import type { Session } from '@/types/f1'
 
 type SessionFilter = 'ALL' | 'FP1' | 'FP2' | 'FP3' | 'Q' | 'SQ' | 'R'
@@ -117,6 +118,7 @@ function poleInfo(group: WeekendGroup) {
     exists: Boolean(q),
     driver: q?.pole_driver ?? '—',
     time: q?.pole_time ?? (q ? 'Pending' : 'Not run'),
+    colour: q?.pole_team_colour ? teamColour(q.pole_team_colour) : null,
   }
 }
 
@@ -126,6 +128,7 @@ function raceInfo(group: WeekendGroup) {
     exists: Boolean(r),
     driver: r?.winner_driver ?? '—',
     summary: r?.winner_summary ?? (r ? 'Result pending' : 'Not run'),
+    colour: r?.winner_team_colour ? teamColour(r.winner_team_colour) : null,
   }
 }
 
@@ -230,8 +233,13 @@ export default function SessionsPage() {
                   const status = weekendStatus(group)
                   const pole = poleInfo(group)
                   const race = raceInfo(group)
+                  const accent = weekendTeamColour(group.sessions)
                   return (
-                    <article key={group.key} className="card">
+                    <article
+                      key={group.key}
+                      className={accent ? 'card card-team' : 'card'}
+                      style={accent ? ({ '--team': accent } as CSSProperties) : undefined}
+                    >
                       <div className="post-meta caption-4">
                         <span className="tag">Round {group.round}</span>
                         <span className="tag">{status.label}</span>
@@ -245,8 +253,8 @@ export default function SessionsPage() {
                       </p>
 
                       <ul className="result-list body-5" style={{ marginTop: 'var(--sp-75)' }}>
-                        <li><span className="muted">Pole</span><span>{pole.driver}{pole.exists && pole.time !== 'Pending' ? `, ${pole.time}` : ''}</span></li>
-                        <li><span className="muted">Winner</span><span>{race.driver}</span></li>
+                        <li><span className="muted">Pole</span><span>{pole.colour && <span className="team-dot" style={{ '--team': pole.colour } as CSSProperties} aria-hidden="true" />}{pole.driver}{pole.exists && pole.time !== 'Pending' ? `, ${pole.time}` : ''}</span></li>
+                        <li><span className="muted">Winner</span><span>{race.colour && <span className="team-dot" style={{ '--team': race.colour } as CSSProperties} aria-hidden="true" />}{race.driver}</span></li>
                       </ul>
 
                       <div className="chips" role="group" aria-label={`${group.gp_name} sessions`}>

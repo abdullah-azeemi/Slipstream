@@ -45,3 +45,9 @@ def test_list_sessions_reports_whether_laps_are_loaded(client, seed_session):
     data = client.get("/api/v1/sessions").get_json()
     assert all(isinstance(s["has_laps"], bool) for s in data)
     assert all(isinstance(s["has_telemetry"], bool) for s in data)
+
+
+def test_list_sessions_includes_team_colour_keys(client, seed_session):
+    """Weekend cards tint themselves with the winner's or pole sitter's team colour."""
+    data = client.get("/api/v1/sessions").get_json()
+    assert all("winner_team_colour" in s and "pole_team_colour" in s for s in data)

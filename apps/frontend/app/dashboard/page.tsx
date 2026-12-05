@@ -14,7 +14,8 @@ import LandingFooter from '@/components/landing/LandingFooter'
 import SessionCountdown from '@/components/dashboard/SessionCountdown'
 import Standings, { type ConstructorStanding, type DriverStanding } from '@/components/dashboard/Standings'
 import type { ConversationSummary } from '@/types/agent'
-import { plainPreview } from '@/lib/utils'
+import type { CSSProperties } from 'react'
+import { plainPreview, teamColour } from '@/lib/utils'
 
 export const metadata: Metadata = { title: 'Dashboard | Slipstream' }
 export const dynamic = 'force-dynamic'
@@ -47,7 +48,9 @@ interface SessionRow {
   session_type: string
   date_start: string | null
   pole_driver?: string | null
+  pole_team_colour?: string | null
   winner_driver?: string | null
+  winner_team_colour?: string | null
 }
 interface StandingsPayload<T> { standings?: T[]; round?: number | string }
 
@@ -83,9 +86,12 @@ export default async function DashboardPage() {
   const lastRace = sessions.ok
     ? sessions.data.find(s => s.session_type === 'R' && s.winner_driver && s.date_start && new Date(s.date_start) <= new Date())
     : undefined
-  const lastPole = sessions.ok && lastRace
-    ? sessions.data.find(s => s.year === lastRace.year && s.gp_name === lastRace.gp_name && s.pole_driver)?.pole_driver
+  const lastPoleSession = sessions.ok && lastRace
+    ? sessions.data.find(s => s.year === lastRace.year && s.gp_name === lastRace.gp_name && s.pole_driver)
     : undefined
+  const lastPole = lastPoleSession?.pole_driver
+  const winnerColour = lastRace?.winner_team_colour ? teamColour(lastRace.winner_team_colour) : null
+  const poleColour = lastPoleSession?.pole_team_colour ? teamColour(lastPoleSession.pole_team_colour) : null
 
   const roundOf = (r: Result<StandingsPayload<unknown>>) => (r.ok && r.data.round ? Number(r.data.round) : null)
   const standingsRound = roundOf(drivers) ?? roundOf(constructors)
@@ -103,7 +109,7 @@ export default async function DashboardPage() {
 
           <div className="dash-grid">
             {/* Next session */}
-            <section className="panel" aria-labelledby="next-title">
+            <section className="panel panel-pitwall" aria-labelledby="next-title">
               <p className="caption-1">
                 <span className="live-dot" aria-hidden="true" /> Next session
               </p>
@@ -138,14 +144,18 @@ export default async function DashboardPage() {
             </section>
 
             {/* Last race */}
-            <section className="panel" aria-labelledby="last-title">
+            <section
+              className={winnerColour ? 'panel card-team' : 'panel'}
+              style={winnerColour ? ({ '--team': winnerColour } as CSSProperties) : undefined}
+              aria-labelledby="last-title"
+            >
               <p className="caption-1">Latest race</p>
               {lastRace ? (
                 <>
                   <h2 id="last-title" className="heading-4">{lastRace.gp_name}</h2>
                   <ul className="result-list body-5">
-                    <li><span className="muted">Winner</span><span>{lastRace.winner_driver}</span></li>
-                    {lastPole ? <li><span className="muted">Pole</span><span>{lastPole}</span></li> : null}
+                    <li><span className="muted">Winner</span><span>{winnerColour && <span className="team-dot" style={{ '--team': winnerColour } as CSSProperties} aria-hidden="true" />}{lastRace.winner_driver}</span></li>
+                    {lastPole ? <li><span className="muted">Pole</span><span>{poleColour && <span className="team-dot" style={{ '--team': poleColour } as CSSProperties} aria-hidden="true" />}{lastPole}</span></li> : null}
                   </ul>
                   <Link href={`/sessions/${lastRace.session_key}`} className="btn btn-outline button-md" style={{ marginTop: 'var(--sp-300)' }}>
                     Open race analysis <ArrowRight size={16} weight="bold" aria-hidden="true" />

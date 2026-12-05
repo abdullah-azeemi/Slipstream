@@ -121,7 +121,7 @@ export default function TelemetryLandingClient({ initialSessions, failed = false
           ) : (
             <>
               {latest && (
-                <section className="panel" aria-labelledby="latest-title" style={{ marginBottom: 'var(--sp-500)' }}>
+                <section className="panel panel-pitwall" aria-labelledby="latest-title" style={{ marginBottom: 'var(--sp-500)' }}>
                   <p className="caption-1"><span className="live-dot" aria-hidden="true" /> Latest session</p>
                   <h2 id="latest-title" className="heading-4">{latest.gp_name.replace(' Grand Prix', '')}</h2>
                   <p className="body-3 muted">

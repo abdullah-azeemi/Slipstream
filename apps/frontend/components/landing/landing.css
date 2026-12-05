@@ -22,6 +22,11 @@
   --lp-muted: #666666;
   --lp-border: #e5e5e5;
   --lp-accent: #e8002d;
+  /* Pit wall band: dark navy surfaces for the live or next session. */
+  --lp-navy: #0b1220;
+  --lp-navy-2: #16213a;
+  --lp-on-navy: #f5f7fa;
+  --lp-on-navy-muted: #a8b3c7;
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
 
   background: var(--lp-bg);
@@ -313,13 +318,19 @@
 .lp .live-dot {
   width: 8px;
   height: 8px;
+  flex: none;
   border-radius: 9999px;
   background: var(--lp-accent);
-  animation: lp-pulse 2000ms var(--ease) infinite;
+  animation: lp-live-ring 2000ms var(--ease) infinite;
 }
 @keyframes lp-pulse {
   0%, 100% { opacity: 1; }
   50% { opacity: 0.3; }
+}
+/* A ring pulses outwards so the live dot itself stays solid red. */
+@keyframes lp-live-ring {
+  0% { box-shadow: 0 0 0 0 rgba(232, 0, 45, 0.55); }
+  70%, 100% { box-shadow: 0 0 0 8px rgba(232, 0, 45, 0); }
 }
 .lp .stats-grid {
   display: grid;
@@ -593,6 +604,41 @@
 .lp .dash-block > h2 { margin-bottom: var(--sp-200); }
 .lp .panel { padding: var(--sp-400); border: 1px solid var(--lp-border); border-radius: 24px; background: var(--lp-bg); }
 .lp .panel .caption-1 { display: flex; align-items: center; gap: var(--sp-75); color: var(--lp-muted); margin-bottom: var(--sp-100); }
+
+/* Pit wall band: the one dark surface on a page, kept for the live or next session. */
+.lp .panel-pitwall {
+  position: relative;
+  overflow: hidden;
+  border-color: transparent;
+  background: linear-gradient(135deg, var(--lp-navy) 0%, var(--lp-navy-2) 100%);
+  color: var(--lp-on-navy);
+}
+.lp .panel-pitwall::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 3px;
+  background: var(--lp-accent);
+}
+.lp .panel-pitwall .muted,
+.lp .panel-pitwall .caption-1 { color: var(--lp-on-navy-muted); }
+.lp .panel-pitwall .unit,
+.lp .panel-pitwall .live-pill { border-color: rgba(255, 255, 255, 0.14); background: rgba(255, 255, 255, 0.04); }
+.lp .panel-pitwall .skeleton { background: rgba(255, 255, 255, 0.08); }
+.lp .panel-pitwall .btn-primary { background: var(--lp-on-navy); color: var(--lp-navy); }
+.lp .panel-pitwall :focus-visible { outline-color: var(--lp-on-navy); }
+
+/* Team colour accent: set --team on the element to the team's hex. */
+.lp .card-team { border-top: 4px solid var(--team, var(--lp-border)); }
+.lp .team-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: var(--sp-50);
+  border-radius: 9999px;
+  background: var(--team, var(--lp-border));
+  vertical-align: 1px;
+}
 .lp .countdown { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--sp-100); margin-top: var(--sp-300); max-width: 440px; }
 .lp .unit { display: flex; flex-direction: column; align-items: center; padding: var(--sp-200) var(--sp-75); border: 1px solid var(--lp-border); border-radius: 16px; }
 .lp .unit .num { font-size: 36px; line-height: 40px; font-weight: 600; font-variant-numeric: tabular-nums; }
