@@ -4,6 +4,12 @@ from ingestion import auto_ingest
 from ingestion.auto_ingest import sessions_for_event
 
 
+@pytest.fixture(autouse=True)
+def _no_telemetry_fill(monkeypatch):
+    # .env may set files mode; keep run_once tests away from the real database.
+    monkeypatch.setattr(auto_ingest.settings, "telemetry_storage_mode", "database")
+
+
 def test_sessions_for_conventional_event():
     sessions = sessions_for_event({"event_format": "conventional"})
 
@@ -279,3 +285,62 @@ def test_run_once_reports_new_sessions_when_practice_purge_fails(monkeypatch):
     monkeypatch.setattr(auto_ingest, "purge_practice_sessions", failing_purge)
 
     assert auto_ingest.run_once() is True
+
+
+def _missing(*names):
+    return [
+        {"session_key": i, "gp_name": name, "session_type": "R"}
+        for i, name in enumerate(names)
+    ]
+
+
+def test_fill_missing_telemetry_keeps_going_after_a_failed_session(monkeypatch):
+    from ingestion import openf1_telemetry
+
+    stored = []
+
+    def store(session_key, _session_type):
+        if session_key == 0:
+            raise openf1_telemetry.of1.OpenF1Error("timeout")
+        stored.append(session_key)
+        return 50
+
+    monkeypatch.setattr(auto_ingest.settings, "telemetry_storage_mode", "files")
+    monkeypatch.setattr(
+        openf1_telemetry, "missing_sessions", lambda _y: _missing("Qatar", "Vegas")
+    )
+    monkeypatch.setattr(openf1_telemetry, "store_session", store)
+
+    assert auto_ingest.fill_missing_telemetry(2026) == 1
+    assert stored == [1]
+
+
+def test_fill_missing_telemetry_stops_while_openf1_is_restricted(monkeypatch):
+    from ingestion import openf1_telemetry
+
+    calls = []
+
+    def store(session_key, _session_type):
+        calls.append(session_key)
+        raise openf1_telemetry.of1.OpenF1Restricted("live session")
+
+    monkeypatch.setattr(auto_ingest.settings, "telemetry_storage_mode", "files")
+    monkeypatch.setattr(
+        openf1_telemetry, "missing_sessions", lambda _y: _missing("Qatar", "Vegas")
+    )
+    monkeypatch.setattr(openf1_telemetry, "store_session", store)
+
+    assert auto_ingest.fill_missing_telemetry(2026) == 0
+    assert calls == [0]
+
+
+def test_fill_missing_telemetry_never_writes_samples_into_postgres(monkeypatch):
+    from ingestion import openf1_telemetry
+
+    def fail(_year):
+        raise AssertionError("must not look for sessions")
+
+    monkeypatch.setattr(auto_ingest.settings, "telemetry_storage_mode", "database")
+    monkeypatch.setattr(openf1_telemetry, "missing_sessions", fail)
+
+    assert auto_ingest.fill_missing_telemetry(2026) == 0
