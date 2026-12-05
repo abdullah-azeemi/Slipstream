@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ast
 import json
 from collections import Counter
 from collections.abc import Callable
@@ -30,6 +31,39 @@ with _cx.redirect_stdout(_io.StringIO()):
 _pw._state["suppress"] = False
 del _cx, _io, _pw
 """
+
+
+def echo_last_expression(code: str) -> str:
+    """Print a script's trailing bare expression, as a notebook cell would.
+
+    Models often end with `issues` instead of `print(issues)`, get no output,
+    and repeat the same step. A trailing print() call or a None value prints
+    nothing extra.
+    """
+    try:
+        tree = ast.parse(code)
+    except SyntaxError:
+        return code
+    if not tree.body or not isinstance(tree.body[-1], ast.Expr):
+        return code
+    last = tree.body[-1]
+    value = last.value
+    if (
+        isinstance(value, ast.Call)
+        and isinstance(value.func, ast.Name)
+        and value.func.id == "print"
+    ):
+        return code
+    expression = ast.get_source_segment(code, value)
+    if expression is None:
+        return code
+    lines = code.splitlines()
+    head = lines[: last.lineno - 1] + [lines[last.lineno - 1][: last.col_offset]]
+    return (
+        "\n".join(head)
+        + f"\n_pw_last = ({expression})\n"
+        + "if _pw_last is not None:\n    print(repr(_pw_last))\n"
+    )
 
 
 def profile_rows(rows: list[dict], max_values: int = 12) -> str:
@@ -490,7 +524,11 @@ class ToolBox:
     def _run_python(self, code: str) -> ToolOutput:
         first = code.strip().splitlines()[0] if code.strip() else ""
         title = first.lstrip("# ").strip()[:60] if first.startswith("#") else "Compute"
-        script = _REPLAY.format(sources=self._history) + code if self._history else code
+        # History keeps the original code, so replays never print the echo.
+        shown = echo_last_expression(code)
+        script = (
+            _REPLAY.format(sources=self._history) + shown if self._history else shown
+        )
         result = self.sandbox.run(
             script, self.workspace, timeout_s=self.sandbox_timeout_s
         )
