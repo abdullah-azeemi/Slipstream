@@ -12,6 +12,7 @@ import {
   getSegmentDriverNumbers,
   getSegmentEntries,
   getSegmentLapByDriver,
+  latestSegmentWithLaps,
   getQualifyingAdvancePosition,
   reconcileSelectedDrivers,
   type QualiSegmentsData,
@@ -241,6 +242,8 @@ export default function TelemetryPage({ params }: { params: Promise<{ key: strin
       .then((data: QualiSegmentsData) => {
         if (!active) return
         setQualiSegments(data)
+        const fallback = latestSegmentWithLaps(data)
+        if (fallback) setSelectedSegment(prev => ((data.segments?.[prev]?.length ?? 0) > 0 ? prev : fallback))
       })
       .catch(() => { })
     return () => {
@@ -641,9 +644,6 @@ export default function TelemetryPage({ params }: { params: Promise<{ key: strin
     />
   )
 
-  // The error is already shown above the tabs; do not repeat it inside them.
-  const tabWaiting = telemetryError ? null : waiting
-
   return (
     <div className={`lp ${geist.className} ${geistMono.variable}`} style={{ paddingBottom: 80 }}>
       <div ref={containerRef} style={{ maxWidth: 1120, margin: '0 auto', padding: isMobile ? '0 16px' : '0 24px' }}>
@@ -785,7 +785,7 @@ export default function TelemetryPage({ params }: { params: Promise<{ key: strin
                     <PerformanceMatrix driverData={driverData} sectorTimes={sectorTimes} drivers={drivers} telStats={telStats} />
                   </div>
                 </div>
-              ) : tabWaiting
+              ) : null /* the reason is already shown above the tabs */
             )}
 
             {/* Driving */}
@@ -843,7 +843,7 @@ export default function TelemetryPage({ params }: { params: Promise<{ key: strin
                     <canvas ref={trackRef} height={300} style={{ display: 'block', width: '100%', cursor: 'crosshair' }} onMouseMove={handleMouseMove} onMouseLeave={handleMouseLeave} />
                   </Panel>
                 </div>
-              ) : tabWaiting
+              ) : null /* the reason is already shown above the tabs */
             )}
 
             {/* Data */}
