@@ -38,3 +38,14 @@ export function authHeaders(): Record<string, string> {
   const token = getAuthToken()
   return token ? { Authorization: `Bearer ${token}` } : {}
 }
+
+/**
+ * fetch() with the Clerk token, waiting for it first. A fetch in a mount effect
+ * otherwise runs before AuthTokenSync has set the token and gets a 401.
+ */
+export async function authedFetch(url: string, init: RequestInit = {}): Promise<Response> {
+  const token = await whenAuthToken()
+  const headers = new Headers(init.headers)
+  if (token) headers.set('Authorization', `Bearer ${token}`)
+  return fetch(url, { ...init, headers })
+}

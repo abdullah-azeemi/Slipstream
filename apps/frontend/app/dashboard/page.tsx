@@ -14,6 +14,7 @@ import LandingFooter from '@/components/landing/LandingFooter'
 import SessionCountdown from '@/components/dashboard/SessionCountdown'
 import Standings, { type ConstructorStanding, type DriverStanding } from '@/components/dashboard/Standings'
 import type { ConversationSummary } from '@/types/agent'
+import { plainPreview } from '@/lib/utils'
 
 export const metadata: Metadata = { title: 'Dashboard | Slipstream' }
 export const dynamic = 'force-dynamic'
@@ -206,7 +207,7 @@ export default async function DashboardPage() {
                   <li key={c.id}>
                     <Link href={`/agent?c=${c.id}`} className="card" style={{ height: '100%' }}>
                       <h3 className="title-3">{c.title ?? 'Untitled conversation'}</h3>
-                      <p className="body-6">{c.last_message_preview ?? 'No messages yet.'}</p>
+                      <p className="body-6">{c.last_message_preview ? plainPreview(c.last_message_preview) : 'No messages yet.'}</p>
                       <span className="caption-4 muted">{c.message_count} messages</span>
                     </Link>
                   </li>

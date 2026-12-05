@@ -40,6 +40,8 @@ def verify_session_token(token: str) -> str:
             algorithms=["RS256"],
             issuer=settings.clerk_issuer.rstrip("/"),
             options={"verify_aud": False},
+            # Clerk can stamp iat a few seconds ahead of this server's clock.
+            leeway=10,
         )
     except jwt.InvalidTokenError as exc:
         raise ClerkAuthError(f"invalid token: {exc}") from exc

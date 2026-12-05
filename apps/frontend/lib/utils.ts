@@ -130,3 +130,16 @@ export function sessionTypeLabel(type: string): string {
   }
   return map[type] ?? type
 }
+
+/** Markdown answer -> one line of plain text for a card preview (no **, #, tables or code marks). */
+export function plainPreview(markdown: string): string {
+  return markdown
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/^\s*\|?\s*:?-{3,}.*$/gm, ' ') // table separator rows
+    .replace(/\|/g, ' ')
+    .replace(/^#{1,6}\s+/gm, '')
+    .replace(/(\*\*|__|\*|`)/g, '')
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
