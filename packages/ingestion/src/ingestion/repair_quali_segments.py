@@ -16,7 +16,7 @@ Short breaks and red flags break that guess (Singapore 2026 came out as
 from __future__ import annotations
 
 import argparse
-from collections import defaultdict
+from collections import Counter, defaultdict
 
 import structlog
 from sqlalchemy import text
@@ -94,6 +94,12 @@ def repair_session(session_key: int, *, apply: bool) -> dict:
         "drivers_before": drivers_per_segment(stored, timed),
         "drivers_after": drivers_per_segment(after, timed),
         "laps_changed": len(updates),
+        "moves": dict(Counter(f"{stored[k]}->{seg}" for k, seg in updates.items())),
+        "timed_laps_moved": sum(1 for k in updates if k in timed),
+        "examples": [
+            f"car {dn} lap {ln}: {stored[(dn, ln)]}->{seg}"
+            for (dn, ln), seg in sorted(updates.items())[:3]
+        ],
         "written": apply and bool(updates),
     }
 
