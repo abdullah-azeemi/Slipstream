@@ -1,5 +1,6 @@
 """Clerk tokens stamped slightly ahead of the server clock must still verify."""
 
+import importlib.util
 import time
 from types import SimpleNamespace
 
@@ -7,8 +8,13 @@ import jwt
 import pytest
 from cryptography.hazmat.primitives.asymmetric import rsa
 
-from backend import auth
 from backend.config import settings
+
+# conftest stubs backend.auth.verify_session_token for the whole suite, so load
+# a private copy of the module to exercise the real verifier.
+_spec = importlib.util.find_spec("backend.auth")
+auth = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(auth)
 
 ISSUER = "https://clerk.example.test"
 
