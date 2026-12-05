@@ -20,6 +20,8 @@ export interface Session {
   pole_team_colour?: string | null
   winner_driver?: string | null
   winner_team_colour?: string | null
+  /** The race winner's tyre compounds, one per stint, in order. */
+  winner_compounds?: string[] | null
 }
 
 export interface Driver {

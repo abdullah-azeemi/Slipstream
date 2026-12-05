@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, type CSSProperties } from 'react'
 import { C, Panel, PanelHeader } from '@/components/telemetry/telemetry-ui'
 import type { DriverRenderData } from '@/components/telemetry/chart-draw'
 import { isRaceSession, type DriverSectorTimes } from '@/lib/telemetry-math'
@@ -88,7 +88,7 @@ export function GapToLeaderChart({
     })
 
     // Fastest baseline
-    ctx.beginPath(); ctx.strokeStyle = C.red; ctx.lineWidth = 1.5
+    ctx.beginPath(); ctx.strokeStyle = C.timingBest; ctx.lineWidth = 1.5
     ctx.moveTo(PL, PT + cH); ctx.lineTo(PL + cW, PT + cH); ctx.stroke()
 
     // Helper: smooth bezier through points
@@ -327,9 +327,9 @@ export function SectorHeroCards({
   if (!sectorTimes.size || driverData.length < 2) return null
 
   const SECTORS = [
-    { key: 's1_ms' as const, label: 'SECTOR 1', colour: C.red },
-    { key: 's2_ms' as const, label: 'SECTOR 2', colour: C.gold },
-    { key: 's3_ms' as const, label: 'SECTOR 3', colour: C.purple },
+    { key: 's1_ms' as const, label: 'SECTOR 1', colour: C.sector1 },
+    { key: 's2_ms' as const, label: 'SECTOR 2', colour: C.sector2 },
+    { key: 's3_ms' as const, label: 'SECTOR 3', colour: C.sector3 },
   ]
 
   return (
@@ -353,7 +353,9 @@ export function SectorHeroCards({
             <div style={{ padding: '18px 18px 16px', height: '100%', display: 'flex', flexDirection: 'column' }}>
               {/* Header */}
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 14, gap: 8 }}>
-                <span style={{ fontSize: 12, fontFamily: 'inherit', fontWeight: 700, letterSpacing: '0.12em', textTransform: 'uppercase', color: colour }}>{label}</span>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 12, fontFamily: 'inherit', fontWeight: 700, letterSpacing: '0.12em', textTransform: 'uppercase', color: C.textMid }}>
+                  <span aria-hidden="true" style={{ width: 12, height: 4, borderRadius: 2, background: colour }} />{label}
+                </span>
                 {delta !== null && (
                   <span style={{ fontSize: 12, fontFamily: 'var(--font-geist-mono), ui-monospace, monospace', color: C.textDim, whiteSpace: 'nowrap' }}>Δ {(delta / 1000).toFixed(3)}s</span>
                 )}
@@ -362,7 +364,7 @@ export function SectorHeroCards({
               {/* Leader big number */}
               {leader && fastestMs !== null && (
                 <div style={{ marginBottom: 18 }}>
-                  <div style={{ fontSize: 30, fontFamily: 'inherit', fontWeight: 700, color: C.textBright, letterSpacing: '-0.03em', lineHeight: 1 }}>
+                  <div style={{ fontSize: 30, fontFamily: 'inherit', fontWeight: 700, color: C.timingBest, letterSpacing: '-0.03em', lineHeight: 1 }}>
                     {(fastestMs / 1000).toFixed(3)}
                   </div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 6 }}>
@@ -387,7 +389,7 @@ export function SectorHeroCards({
                     <div key={abbr}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 5 }}>
                         <span style={{ fontSize: 12, fontFamily: 'var(--font-geist-mono), ui-monospace, monospace', fontWeight: 700, color: dColour }}>{abbr}</span>
-                        <span style={{ fontSize: 12, fontFamily: 'var(--font-geist-mono), ui-monospace, monospace', color: isLeader ? C.green : C.red, fontWeight: isLeader ? 700 : 400 }}>
+                        <span style={{ fontSize: 12, fontFamily: 'var(--font-geist-mono), ui-monospace, monospace', color: isLeader ? C.timingBest : C.textMid, fontWeight: isLeader ? 700 : 400 }}>
                           {isLeader ? '+0.000' : deltaMs !== null ? `+${(deltaMs / 1000).toFixed(3)}` : '—'}
                         </span>
                       </div>
@@ -395,7 +397,7 @@ export function SectorHeroCards({
                         <div style={{
                           height: '100%',
                           width: `${barPct}%`,
-                          background: isLeader ? C.green : dColour,
+                          background: isLeader ? C.timingBest : dColour,
                           opacity: isLeader ? 1 : 0.5,
                           borderRadius: 999,
                           transition: 'width 0.4s ease',
@@ -453,9 +455,9 @@ export function TelemetryDecisionHero({
     gap: leader?.total != null && row.total != null ? row.total - leader.total : null,
   }))
   const sectors = [
-    { key: 's1_ms' as const, label: 'S1', colour: C.red },
-    { key: 's2_ms' as const, label: 'S2', colour: C.gold },
-    { key: 's3_ms' as const, label: 'S3', colour: C.purple },
+    { key: 's1_ms' as const, label: 'S1', colour: C.sector1 },
+    { key: 's2_ms' as const, label: 'S2', colour: C.sector2 },
+    { key: 's3_ms' as const, label: 'S3', colour: C.sector3 },
   ]
   const sectorDeltas = sectors.map(sector => {
     const values = rows.map(row => ({ abbr: row.abbr, colour: row.colour, ms: row.sector?.[sector.key] ?? null }))
@@ -466,9 +468,18 @@ export function TelemetryDecisionHero({
   })
   const decisive = [...sectorDeltas].sort((a, b) => (b.delta ?? -1) - (a.delta ?? -1))[0]
   const fmtGap = (ms: number | null) => ms == null ? '—' : `+${(ms / 1000).toFixed(3)}s`
+  // A gap is the leader's margin, not a loss, so it is not red: underline it in the leader's colour.
+  const gapStyle: CSSProperties = {
+    color: C.textBright,
+    fontWeight: 600,
+    textDecoration: 'underline',
+    textDecorationColor: leader?.colour ?? C.timingBest,
+    textDecorationThickness: 4,
+    textUnderlineOffset: 6,
+  }
 
   const names = ranked.length > 2
-    ? rivalGaps.map((row, index) => <span key={row.abbr}>{index > 0 ? ', ' : ''}{row.abbr} by <strong style={{ color: C.red, whiteSpace: 'nowrap' }}>{fmtGap(row.gap)}</strong></span>)
+    ? rivalGaps.map((row, index) => <span key={row.abbr}>{index > 0 ? ', ' : ''}{row.abbr} by <strong style={{ ...gapStyle, whiteSpace: 'nowrap' }}>{fmtGap(row.gap)}</strong></span>)
     : null
 
   return (
@@ -483,7 +494,7 @@ export function TelemetryDecisionHero({
             {ranked.length > 2 ? (
               <>{leader?.abbr ?? '—'} beats {names}</>
             ) : (
-              <>{leader?.abbr ?? '—'} beats {challenger?.abbr ?? '—'} by <strong style={{ color: C.red, fontWeight: 600 }}>{fmtGap(gap)}</strong></>
+              <>{leader?.abbr ?? '—'} beats {challenger?.abbr ?? '—'} by <strong style={gapStyle}>{fmtGap(gap)}</strong></>
             )}
           </h2>
           <p style={{ maxWidth: 540, margin: '16px 0 0', color: C.textMid, fontSize: 16, lineHeight: '24px' }}>
@@ -509,11 +520,11 @@ export function TelemetryDecisionHero({
       <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : 'repeat(3, 1fr)', gap: 16, marginTop: 32 }}>
         {sectorDeltas.map(sector => (
           <div key={sector.label} style={{ display: 'flex', alignItems: 'center', gap: 12, fontSize: 12, lineHeight: '16px' }}>
-            <span style={{ color: sector.colour, fontWeight: 600 }}>{sector.label}</span>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: C.textMid, fontWeight: 600 }}><span aria-hidden="true" style={{ width: 4, height: 12, borderRadius: 2, background: sector.colour }} />{sector.label}</span>
             <div style={{ flex: 1, height: 8, display: 'flex', gap: 2, background: C.surfaceAlt, borderRadius: 4, overflow: 'hidden' }}>
-              {sector.values.map(value => <span key={value.abbr} style={{ flex: 1, background: value.ms === sector.fastest ? value.colour : C.border }} />)}
+              {sector.values.map(value => <span key={value.abbr} title={value.abbr} style={{ flex: 1, background: value.ms === sector.fastest ? value.colour : C.border }} />)}
             </div>
-            <span style={{ minWidth: 40, textAlign: 'right', color: C.textMid }}>{sector.winner?.abbr ?? '—'}</span>
+            <span style={{ minWidth: 40, textAlign: 'right', color: sector.winner ? C.timingBest : C.textMid, fontWeight: 600 }}>{sector.winner?.abbr ?? '—'}</span>
           </div>
         ))}
       </div>

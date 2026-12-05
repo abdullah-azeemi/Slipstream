@@ -347,7 +347,7 @@ export default function TelemetryPage({ params }: { params: Promise<{ key: strin
     if (!driverData.length || !isQualifying || !chartWidth || !telemetryReady) return
     const raf = window.requestAnimationFrame(() => {
       const W = chartWidth
-      const sectorTrackColours = [C.red + '50', C.gold + '50', C.purple + '50']
+      const sectorTrackColours = [C.sector1 + '50', C.sector2 + '50', C.sector3 + '50']
 
       CHARTS.forEach((cfg, i) => {
         const canvas = chartRefs.current[i]
@@ -833,7 +833,7 @@ export default function TelemetryPage({ params }: { params: Promise<{ key: strin
                   <Panel>
                     <PanelHeader title="Circuit path" subtitle="Sector placement across the lap" right={
                       <div style={{ display: 'flex', gap: 12 }}>
-                        {[{ c: C.red, l: 'S1' }, { c: C.gold, l: 'S2' }, { c: C.purple, l: 'S3' }].map(({ c, l }) => (
+                        {[{ c: C.sector1, l: 'S1' }, { c: C.sector2, l: 'S2' }, { c: C.sector3, l: 'S3' }].map(({ c, l }) => (
                           <span key={l} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 12, lineHeight: '16px', color: C.textMid }}>
                             <span style={{ width: 12, height: 4, borderRadius: 2, background: c }} />{l}
                           </span>

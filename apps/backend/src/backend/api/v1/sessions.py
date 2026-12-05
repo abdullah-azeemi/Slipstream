@@ -71,6 +71,7 @@ def list_sessions():
                 win.full_name      AS winner_driver,
                 win.total_laps     AS winner_laps,
                 win.team_colour    AS winner_team_colour,
+                tyres.compounds    AS winner_compounds,
                 EXISTS (
                     SELECT 1 FROM lap_times lt0
                     WHERE lt0.session_key = s.session_key
@@ -102,7 +103,8 @@ def list_sessions():
             LEFT JOIN LATERAL (
                 -- Race winner: final-lap position when available, otherwise
                 -- most laps completed with the lowest cumulative time.
-                SELECT d.full_name, d.team_colour, fl.total_laps, fl.finish_pos, rt.total_ms
+                SELECT d.full_name, d.team_colour, fl.driver_number,
+                    fl.total_laps, fl.finish_pos, rt.total_ms
                 FROM (
                     SELECT DISTINCT ON (l.driver_number)
                         l.driver_number,
@@ -130,6 +132,28 @@ def list_sessions():
                     rt.total_ms ASC NULLS LAST
                 LIMIT 1
             ) win ON TRUE
+            LEFT JOIN LATERAL (
+                -- The winner's tyre run as one compound per stint, in order
+                -- (a change of compound between consecutive laps starts a stint).
+                SELECT array_agg(st.compound ORDER BY st.first_lap) AS compounds
+                FROM (
+                    SELECT g.compound, MIN(g.lap_number) AS first_lap
+                    FROM (
+                        SELECT x.lap_number, x.compound,
+                            SUM(CASE WHEN x.compound IS DISTINCT FROM x.prev THEN 1 ELSE 0 END)
+                                OVER (ORDER BY x.lap_number) AS grp
+                        FROM (
+                            SELECT l.lap_number, l.compound,
+                                LAG(l.compound) OVER (ORDER BY l.lap_number) AS prev
+                            FROM lap_times l
+                            WHERE l.session_key = s.session_key
+                                AND l.driver_number = win.driver_number
+                                AND l.compound IS NOT NULL
+                        ) x
+                    ) g
+                    GROUP BY g.grp, g.compound
+                ) st
+            ) tyres ON TRUE
             ORDER BY
                 s.date_start DESC NULLS LAST,
                 -- Within same date: Q before R so home hero shows qualifying

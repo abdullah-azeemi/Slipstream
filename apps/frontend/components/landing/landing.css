@@ -628,6 +628,24 @@
 .lp .panel-pitwall .btn-primary { background: var(--lp-on-navy); color: var(--lp-navy); }
 .lp .panel-pitwall :focus-visible { outline-color: var(--lp-on-navy); }
 
+/* Tyre compound rings, drawn like the sidewall marking on a Pirelli tyre. */
+.lp .tyre-run { display: inline-flex; gap: var(--sp-50); }
+.lp .tyre {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 9999px;
+  border: 3px solid var(--tyre, var(--lp-border));
+  box-shadow: 0 0 0 1px var(--lp-border);
+  background: #111;
+  color: #fff;
+  font-size: 9px;
+  line-height: 1;
+  font-weight: 700;
+}
+
 /* Team colour accent: set --team on the element to the team's hex. */
 .lp .card-team { border-top: 4px solid var(--team, var(--lp-border)); }
 .lp .team-dot {
