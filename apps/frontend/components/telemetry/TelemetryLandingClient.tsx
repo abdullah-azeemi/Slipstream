@@ -31,20 +31,32 @@ function fmtDate(iso: string | null): string {
   return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
 }
 
+/** Qualifying and race pages need lap telemetry; practice pages only need laps. */
+export function telemetryReady(s: Session): boolean {
+  return kindOf(s.session_type) === 'P' || s.has_telemetry !== false
+}
+
 function SessionCard({ s }: { s: Session }) {
-  return (
-    <Link href={`/sessions/${s.session_key}/telemetry`} className="card">
+  const ready = telemetryReady(s)
+  const body = (
+    <>
       <div className="post-meta caption-4">
         <span className="tag">{s.session_name || s.session_type}</span>
         <time dateTime={s.date_start ?? undefined}>{fmtDate(s.date_start)}</time>
       </div>
       <h3 className="heading-6">{s.gp_name.replace(' Grand Prix', '')}</h3>
       {s.country ? <p className="body-6">{s.country}</p> : null}
-      <span className="card-link button-sm">
-        Open telemetry <ArrowRight size={16} weight="bold" aria-hidden="true" />
-      </span>
-    </Link>
+      {ready ? (
+        <span className="card-link button-sm">
+          Open telemetry <ArrowRight size={16} weight="bold" aria-hidden="true" />
+        </span>
+      ) : (
+        <span className="caption-4 muted">Telemetry pending. It is usually added on the Monday after the weekend.</span>
+      )}
+    </>
   )
+  if (!ready) return <div className="card card-pending" aria-disabled="true">{body}</div>
+  return <Link href={`/sessions/${s.session_key}/telemetry`} className="card">{body}</Link>
 }
 
 export default function TelemetryLandingClient({ initialSessions, failed = false }: Props) {
@@ -64,7 +76,10 @@ export default function TelemetryLandingClient({ initialSessions, failed = false
   const [query, setQuery] = useState('')
 
   const latest = useMemo(
-    () => usable.find(s => kindOf(s.session_type) === 'Q') ?? usable[0],
+    () => {
+      const ready = usable.filter(telemetryReady)
+      return ready.find(s => kindOf(s.session_type) === 'Q') ?? ready[0]
+    },
     [usable],
   )
 

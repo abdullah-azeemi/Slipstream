@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { UserButton, useAuth } from '@clerk/nextjs'
 import { ArrowRight } from '@phosphor-icons/react'
+import { isNavActive } from '@/lib/nav-active'
 
 const SITE_LINKS = [
   { label: 'Features', href: '/#features' },
@@ -32,10 +33,7 @@ export default function LandingNav({ app = false }: { app?: boolean }) {
   const pathname = usePathname() ?? '/'
 
   const links = app ? APP_LINKS : SITE_LINKS
-  const isActive = (href: string) => {
-    if (href.startsWith('/#')) return false
-    return pathname === href || pathname.startsWith(`${href}/`)
-  }
+  const isActive = (href: string) => isNavActive(pathname, href)
 
   // Close the menu when a navigation happens or the viewport grows past the mobile layout.
   useEffect(() => { setOpen(false) }, [pathname])

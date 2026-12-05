@@ -40,6 +40,12 @@ export function getSegmentEntries(
   return qualiSegments?.segments[segment] ?? []
 }
 
+/** The last segment that has laps, so a session with a broken Q3 split does not open empty. */
+export function latestSegmentWithLaps(qualiSegments: QualiSegmentsData | null): TelemetrySegment | null {
+  const order: TelemetrySegment[] = ['Q3', 'Q2', 'Q1']
+  return order.find(seg => (qualiSegments?.segments?.[seg]?.length ?? 0) > 0) ?? null
+}
+
 export function getSegmentDriverNumbers(entries: QualiSegmentEntry[]): Set<number> {
   return new Set(entries.map(entry => entry.driver_number))
 }

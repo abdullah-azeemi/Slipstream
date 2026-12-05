@@ -6,6 +6,7 @@ import {
   getSegmentLapByDriver,
   getQualifyingAdvancePosition,
   getSegmentSummary,
+  latestSegmentWithLaps,
   reconcileSelectedDrivers,
   type QualiSegmentsData,
 } from '@/lib/telemetry-quali'
@@ -67,5 +68,16 @@ describe('telemetry qualifying helpers', () => {
     expect(getQualifyingAdvancePosition(2026, 'Q1')).toBe(16)
     expect(getQualifyingAdvancePosition(2026, 'Q2')).toBe(10)
     expect(getQualifyingAdvancePosition(2026, 'Q3')).toBeNull()
+  })
+})
+
+describe('latestSegmentWithLaps', () => {
+  it('falls back to Q2 when the Q3 split is empty', () => {
+    const broken: QualiSegmentsData = { ...qualiSegments, segments: { ...qualiSegments.segments, Q3: [] } }
+    expect(latestSegmentWithLaps(broken)).toBe('Q2')
+  })
+
+  it('returns null without any laps', () => {
+    expect(latestSegmentWithLaps(null)).toBeNull()
   })
 })

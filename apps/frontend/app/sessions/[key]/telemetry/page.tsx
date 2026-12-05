@@ -12,6 +12,7 @@ import {
   getSegmentDriverNumbers,
   getSegmentEntries,
   getSegmentLapByDriver,
+  latestSegmentWithLaps,
   getQualifyingAdvancePosition,
   reconcileSelectedDrivers,
   type QualiSegmentsData,
@@ -31,7 +32,7 @@ import {
 } from '@/components/telemetry/chart-draw'
 import { GapToLeaderChart, PerformanceMatrix, SectorHeroCards, TelemetryDecisionHero } from '@/components/telemetry/ComparisonPanels'
 import {
-  fetchTelemetryCompare, getErrorMessage, interpolateSamples, isPracticeSession, isRaceSession,
+  NO_TELEMETRY, fetchTelemetryCompare, getErrorMessage, interpolateSamples, isPracticeSession, isRaceSession, telemetryErrorText,
   type DriverSectorTimes, type Interp, type TooltipSnapshot,
 } from '@/lib/telemetry-math'
 import dynamic from 'next/dynamic'
@@ -187,11 +188,11 @@ export default function TelemetryPage({ params }: { params: Promise<{ key: strin
         const interped = new Map<number, Interp>()
         byDriver.forEach((rows, dn) => interped.set(dn, interpolateSamples(rows)))
         setTelData(interped)
-        if (!interped.size) setTelemetryError('No telemetry samples were returned for the selected comparison.')
+        if (!interped.size) setTelemetryError(NO_TELEMETRY)
       })
       .catch(err => {
         if (!active || abort.signal.aborted) return
-        setTelemetryError(getErrorMessage(err, 'Failed to load telemetry comparison'))
+        setTelemetryError(telemetryErrorText(getErrorMessage(err, 'Failed to load telemetry comparison')))
       })
       .finally(() => {
         if (active) setLoading(false)
@@ -241,6 +242,8 @@ export default function TelemetryPage({ params }: { params: Promise<{ key: strin
       .then((data: QualiSegmentsData) => {
         if (!active) return
         setQualiSegments(data)
+        const fallback = latestSegmentWithLaps(data)
+        if (fallback) setSelectedSegment(prev => ((data.segments?.[prev]?.length ?? 0) > 0 ? prev : fallback))
       })
       .catch(() => { })
     return () => {
@@ -571,12 +574,17 @@ export default function TelemetryPage({ params }: { params: Promise<{ key: strin
   const qualifyingAdvancePosition = getQualifyingAdvancePosition(session?.year ?? null, activeSegment)
 
   // ── Render ────────────────────────────────────────────────────────────────
-  const tabs: { key: TabKey; label: string }[] = [
-    { key: 'pace', label: 'Pace' },
-    { key: 'driving', label: 'Driving' },
-    { key: 'inputs', label: 'Inputs' },
-    { key: 'data', label: 'Data' },
-  ]
+  // Without telemetry only the Data tab has anything to show, so the others are hidden.
+  const noTelemetry = telemetryError === NO_TELEMETRY
+  const tabs: { key: TabKey; label: string }[] = noTelemetry
+    ? [{ key: 'data', label: 'Data' }]
+    : [
+      { key: 'pace', label: 'Pace' },
+      { key: 'driving', label: 'Driving' },
+      { key: 'inputs', label: 'Inputs' },
+      { key: 'data', label: 'Data' },
+    ]
+  const activeTab: TabKey = noTelemetry ? 'data' : tab
   const sessionLabel = isRaceSession(sessionType)
     ? 'Race'
     : isPracticeSession(sessionType)
@@ -622,12 +630,17 @@ export default function TelemetryPage({ params }: { params: Promise<{ key: strin
     </div>
   ) : null
 
-  const waiting = (
+  // Until the session and its drivers arrive there is no bar to point at, so show a skeleton.
+  const pending = !telemetryError && (loading || !sessionType || drivers.length === 0)
+  const waiting = pending ? (
+    <div aria-busy="true" aria-label="Loading telemetry" style={{ display: 'grid', gap: 12 }}>
+      <span className="skeleton" style={{ height: 120, borderRadius: 16 }} />
+      <span className="skeleton" style={{ height: 320, borderRadius: 16 }} />
+    </div>
+  ) : (
     <InlineMessage
-      title={loading ? 'Loading telemetry' : telemetryError ? 'Telemetry unavailable' : 'Select two drivers to compare'}
-      detail={loading
-        ? 'Syncing the selected laps. Charts appear as soon as every driver has data.'
-        : telemetryError ?? 'Pick at least two drivers in the bar above to build the comparison.'}
+      title={noTelemetry ? 'Telemetry not added yet' : telemetryError ? 'Telemetry unavailable' : 'Select two drivers to compare'}
+      detail={telemetryError ?? 'Pick at least two drivers in the bar above to build the comparison.'}
     />
   )
 
@@ -706,15 +719,15 @@ export default function TelemetryPage({ params }: { params: Promise<{ key: strin
             <TabList
               id="analysis"
               label="Analysis view"
-              value={tab}
+              value={activeTab}
               onChange={setTab}
               items={tabs.map(t => ({ key: t.key, label: t.label }))}
               style={{ marginBottom: 24 }}
             />
 
-            <div role="tabpanel" id="analysis-panel" aria-labelledby={`analysis-tab-${tab}`}>
+            <div role="tabpanel" id="analysis-panel" aria-labelledby={`analysis-tab-${activeTab}`}>
             {/* Pace */}
-            {tab === 'pace' && (
+            {activeTab === 'pace' && (
               comparisonReady ? (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
                   <div style={{ display: 'grid', gridTemplateColumns: isMobile ? 'repeat(2, minmax(0, 1fr))' : 'repeat(5, minmax(0, 1fr))', gap: 12 }}>
@@ -772,11 +785,11 @@ export default function TelemetryPage({ params }: { params: Promise<{ key: strin
                     <PerformanceMatrix driverData={driverData} sectorTimes={sectorTimes} drivers={drivers} telStats={telStats} />
                   </div>
                 </div>
-              ) : waiting
+              ) : null /* the reason is already shown above the tabs */
             )}
 
             {/* Driving */}
-            {tab === 'driving' && (
+            {activeTab === 'driving' && (
               driverData.length >= 2 ? (
                 <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : 'minmax(0, 1.3fr) minmax(320px, 0.9fr)', gap: 16, alignItems: 'start' }}>
                   <div>
@@ -802,7 +815,7 @@ export default function TelemetryPage({ params }: { params: Promise<{ key: strin
             )}
 
             {/* Inputs */}
-            {tab === 'inputs' && (
+            {activeTab === 'inputs' && (
               comparisonReady ? (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
                   <Panel>
@@ -830,11 +843,11 @@ export default function TelemetryPage({ params }: { params: Promise<{ key: strin
                     <canvas ref={trackRef} height={300} style={{ display: 'block', width: '100%', cursor: 'crosshair' }} onMouseMove={handleMouseMove} onMouseLeave={handleMouseLeave} />
                   </Panel>
                 </div>
-              ) : waiting
+              ) : null /* the reason is already shown above the tabs */
             )}
 
             {/* Data */}
-            {tab === 'data' && (
+            {activeTab === 'data' && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
                 {qualiSegments?.segments && !isRaceSession(sessionType) && (
                   <Panel>

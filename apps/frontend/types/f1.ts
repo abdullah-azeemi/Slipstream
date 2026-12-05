@@ -14,6 +14,8 @@ export interface Session {
   humidity_pct?: number | null
   rainfall?: boolean | null
   has_laps?: boolean
+  /** Lap telemetry exists in Postgres or as a stored artifact. */
+  has_telemetry?: boolean
   pole_driver?: string | null
   winner_driver?: string | null
 }

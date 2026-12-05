@@ -44,3 +44,4 @@ def test_list_sessions_reports_whether_laps_are_loaded(client, seed_session):
     """The telemetry picker hides sessions whose laps have not loaded yet."""
     data = client.get("/api/v1/sessions").get_json()
     assert all(isinstance(s["has_laps"], bool) for s in data)
+    assert all(isinstance(s["has_telemetry"], bool) for s in data)

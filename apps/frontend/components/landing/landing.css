@@ -398,6 +398,8 @@
   transition: transform 500ms var(--ease);
 }
 .lp a.card:hover { transform: translateY(-4px); }
+.lp .card-pending { background: var(--lp-bg-alt); border-style: dashed; }
+.lp .card-pending .caption-4 { margin-top: auto; padding-top: var(--sp-100); }
 .lp .card p { color: var(--lp-muted); }
 .lp .card-icon {
   display: inline-flex;
