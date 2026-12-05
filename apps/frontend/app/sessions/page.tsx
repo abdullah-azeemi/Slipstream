@@ -8,7 +8,7 @@ import { geist } from '@/components/landing/font'
 import { ToggleGroup } from '@/components/landing/Tabs'
 import { getSessionRoute } from '@/lib/session-routing'
 import { authedFetch } from '@/lib/auth-token'
-import { sessionTypeLabel, teamColour } from '@/lib/utils'
+import { COMPOUND_COLOURS, COMPOUND_LABEL, sessionTypeLabel, teamColour } from '@/lib/utils'
 import { weekendTeamColour } from '@/lib/session-weekends'
 import type { Session } from '@/types/f1'
 
@@ -129,6 +129,7 @@ function raceInfo(group: WeekendGroup) {
     driver: r?.winner_driver ?? '—',
     summary: r?.winner_summary ?? (r ? 'Result pending' : 'Not run'),
     colour: r?.winner_team_colour ? teamColour(r.winner_team_colour) : null,
+    compounds: r?.winner_compounds ?? [],
   }
 }
 
@@ -255,6 +256,18 @@ export default function SessionsPage() {
                       <ul className="result-list body-5" style={{ marginTop: 'var(--sp-75)' }}>
                         <li><span className="muted">Pole</span><span>{pole.colour && <span className="team-dot" style={{ '--team': pole.colour } as CSSProperties} aria-hidden="true" />}{pole.driver}{pole.exists && pole.time !== 'Pending' ? `, ${pole.time}` : ''}</span></li>
                         <li><span className="muted">Winner</span><span>{race.colour && <span className="team-dot" style={{ '--team': race.colour } as CSSProperties} aria-hidden="true" />}{race.driver}</span></li>
+                        {race.compounds.length > 0 && (
+                          <li>
+                            <span className="muted">Winner&apos;s tyres</span>
+                            <span className="tyre-run" aria-label={race.compounds.map(c => c.toLowerCase()).join(', then ')}>
+                              {race.compounds.map((c, i) => (
+                                <span key={i} className="tyre" title={c} aria-hidden="true" style={{ '--tyre': COMPOUND_COLOURS[c] ?? 'var(--lp-border)' } as CSSProperties}>
+                                  {COMPOUND_LABEL[c] ?? c.charAt(0)}
+                                </span>
+                              ))}
+                            </span>
+                          </li>
+                        )}
                       </ul>
 
                       <div className="chips" role="group" aria-label={`${group.gp_name} sessions`}>

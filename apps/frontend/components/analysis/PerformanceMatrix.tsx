@@ -26,11 +26,11 @@ export default function PerformanceMatrix({
 
   const rows = [
     { label: 'BEST LAP', value: formatTime(bestLap), color: C.textBright, bold: true },
-    { label: 'THEORETICAL BEST', value: formatTime(theoBest), color: C.red, bold: true },
+    { label: 'THEORETICAL BEST', value: formatTime(theoBest), color: C.timingBest, bold: true },
     { label: 'TOP SPEED', value: `${topSpeed} KM/H`, color: C.textBright },
-    { label: 'S1 BEST', value: formatTime(s1Best), color: C.green },
-    { label: 'S2 BEST', value: formatTime(s2Best), color: C.textBright },
-    { label: 'S3 BEST', value: formatTime(s3Best), color: C.textBright },
+    { label: 'S1 BEST', value: formatTime(s1Best), color: C.timingBest },
+    { label: 'S2 BEST', value: formatTime(s2Best), color: C.timingBest },
+    { label: 'S3 BEST', value: formatTime(s3Best), color: C.timingBest },
   ]
 
   return (

@@ -16,6 +16,16 @@ export const C = {
   purple: '#6E56CF',
   gold: '#F59E0B',
   teal: '#0EA5E9',
+  // F1 timing screen convention: purple is the fastest of the compared laps.
+  // Both pass WCAG AA as text on white.
+  timingBest: '#9333EA',
+  timingBestSoft: '#9333EA1F',
+  // Green for an improvement, dark enough to read as text.
+  timingGain: '#15803D',
+  // Sector identity (track map, sector labels). Kept apart from timing purple and brand red.
+  sector1: '#0EA5E9',
+  sector2: '#F59E0B',
+  sector3: '#64748B',
   brake: '#E8002D',
   crosshair: 'rgba(10,10,10,0.12)',
 } as const

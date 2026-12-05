@@ -40,8 +40,8 @@ export default function SectorCard({ label, time, delta, color }: SectorCardProp
         </span>
         {delta != null && (
           <div style={{
-            background: isNegative ? `${C.green}15` : `${C.red}15`,
-            color: isNegative ? C.green : C.red,
+            background: isNegative ? `${C.timingGain}15` : C.surfaceAlt,
+            color: isNegative ? C.timingGain : C.textMid,
             padding: '2px 8px',
             borderRadius: '6px',
             fontSize: '10px',
