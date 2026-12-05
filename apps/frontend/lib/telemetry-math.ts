@@ -95,6 +95,13 @@ export type TooltipValue = {
   brake: number
 }
 export type TooltipSnapshot = { dist: number; progress: number; verticalProgress: number; speedDelta: number | null; values: TooltipValue[] }
+export const NO_TELEMETRY = 'Lap telemetry for this session has not been added yet. It usually arrives on the Monday after the race weekend. Lap times are still in the Data tab.'
+
+/** Turns a raw telemetry fetch error into something a reader can act on. */
+export function telemetryErrorText(message: string): string {
+  return /\b404\b/.test(message) ? NO_TELEMETRY : message
+}
+
 export function getErrorMessage(error: unknown, fallback = 'Something went wrong'): string {
   if (error instanceof Error) return error.message || fallback
   if (typeof error === 'string' && error.trim()) return error

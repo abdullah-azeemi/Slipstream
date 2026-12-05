@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { getErrorMessage, interpolateSamples, isPracticeSession, isRaceSession } from '@/lib/telemetry-math'
+import { NO_TELEMETRY, getErrorMessage, interpolateSamples, isPracticeSession, isRaceSession, telemetryErrorText } from '@/lib/telemetry-math'
 import type { TelemetrySample } from '@/types/f1'
 
 const sample = (distance_m: number, speed_kmh: number): TelemetrySample =>
@@ -46,5 +46,15 @@ describe('getErrorMessage', () => {
 
   it('describes event like errors by type', () => {
     expect(getErrorMessage({ type: 'error' })).toBe('Request failed while handling error')
+  })
+})
+
+describe('telemetryErrorText', () => {
+  it('explains a missing session instead of showing the raw status', () => {
+    expect(telemetryErrorText('telemetry 404')).toBe(NO_TELEMETRY)
+  })
+
+  it('keeps other errors as they are', () => {
+    expect(telemetryErrorText('telemetry 500')).toBe('telemetry 500')
   })
 })

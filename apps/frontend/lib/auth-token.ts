@@ -19,7 +19,7 @@ export function setAuthToken(token: string | null): void {
 }
 
 /** Resolves once a token exists (or null after the timeout), so early requests do not 401. */
-export function whenAuthToken(timeoutMs = 4000): Promise<string | null> {
+export function whenAuthToken(timeoutMs = 10_000): Promise<string | null> {
   if (authToken) return Promise.resolve(authToken)
   return new Promise((resolve) => {
     const timer = setTimeout(() => resolve(null), timeoutMs)

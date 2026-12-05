@@ -72,7 +72,16 @@ def list_sessions():
                 EXISTS (
                     SELECT 1 FROM lap_times lt0
                     WHERE lt0.session_key = s.session_key
-                ) AS has_laps
+                ) AS has_laps,
+                (
+                    EXISTS (
+                        SELECT 1 FROM telemetry t0
+                        WHERE t0.session_key = s.session_key
+                    ) OR EXISTS (
+                        SELECT 1 FROM telemetry_artifacts ta0
+                        WHERE ta0.session_key = s.session_key
+                    )
+                ) AS has_telemetry
             FROM sessions s
             LEFT JOIN LATERAL (
                 -- Pole sitter: fastest valid lap in a Q/SQ session
