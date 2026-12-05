@@ -98,3 +98,12 @@ export function getWeekendRoundForSeason(target: WeekendGroup, sessions: Session
   const index = seasonWeekends.findIndex((weekend) => weekend.key === target.key)
   return index >= 0 ? index + 1 : seasonWeekends.length
 }
+
+/** The team colour a weekend card wears: the race winner's, else the pole sitter's, else none. */
+export function weekendTeamColour(sessions: Session[]): string | null {
+  const race = sessions.find((s) => s.session_type === 'R')
+  const quali = sessions.find((s) => s.session_type === 'Q') ?? sessions.find((s) => s.session_type === 'SQ')
+  const raw = race?.winner_team_colour || quali?.pole_team_colour
+  if (!raw) return null
+  return raw.startsWith('#') ? raw : `#${raw}`
+}

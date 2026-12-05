@@ -17,7 +17,9 @@ export interface Session {
   /** Lap telemetry exists in Postgres or as a stored artifact. */
   has_telemetry?: boolean
   pole_driver?: string | null
+  pole_team_colour?: string | null
   winner_driver?: string | null
+  winner_team_colour?: string | null
 }
 
 export interface Driver {

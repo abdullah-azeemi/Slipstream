@@ -67,8 +67,10 @@ def list_sessions():
                 s.rainfall, s.wind_speed_ms,
                 pole.full_name     AS pole_driver,
                 pole.lap_time_ms   AS pole_time_ms,
+                pole.team_colour   AS pole_team_colour,
                 win.full_name      AS winner_driver,
                 win.total_laps     AS winner_laps,
+                win.team_colour    AS winner_team_colour,
                 EXISTS (
                     SELECT 1 FROM lap_times lt0
                     WHERE lt0.session_key = s.session_key
@@ -85,7 +87,7 @@ def list_sessions():
             FROM sessions s
             LEFT JOIN LATERAL (
                 -- Pole sitter: fastest valid lap in a Q/SQ session
-                SELECT d.full_name, lt.lap_time_ms
+                SELECT d.full_name, d.team_colour, lt.lap_time_ms
                 FROM lap_times lt
                 JOIN drivers d
                     ON d.session_key = lt.session_key
@@ -100,7 +102,7 @@ def list_sessions():
             LEFT JOIN LATERAL (
                 -- Race winner: final-lap position when available, otherwise
                 -- most laps completed with the lowest cumulative time.
-                SELECT d.full_name, fl.total_laps, fl.finish_pos, rt.total_ms
+                SELECT d.full_name, d.team_colour, fl.total_laps, fl.finish_pos, rt.total_ms
                 FROM (
                     SELECT DISTINCT ON (l.driver_number)
                         l.driver_number,
