@@ -7,7 +7,7 @@ import '@/components/landing/landing.css'
 import { geist } from '@/components/landing/font'
 import { ToggleGroup } from '@/components/landing/Tabs'
 import { getSessionRoute } from '@/lib/session-routing'
-import { authHeaders } from '@/lib/auth-token'
+import { authedFetch } from '@/lib/auth-token'
 import { sessionTypeLabel } from '@/lib/utils'
 import type { Session } from '@/types/f1'
 
@@ -79,9 +79,10 @@ function groupSessions(sessions: ResultSession[]): WeekendGroup[] {
       }
     })
     .sort((a, b) => new Date(b.startDate ?? 0).getTime() - new Date(a.startDate ?? 0).getTime())
+    // Newest first, so a weekend's round is the count of same-season weekends from here on.
     .map((group, idx, arr) => ({
       ...group,
-      round: arr.length - idx,
+      round: arr.slice(idx).filter(g => g.year === group.year).length,
     }))
 }
 
@@ -139,7 +140,7 @@ export default function SessionsPage() {
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
-    fetch(`${BASE}/api/v1/sessions`, { headers: authHeaders() })
+    authedFetch(`${BASE}/api/v1/sessions`)
       .then(async r => {
         const data = await r.json().catch(() => null)
         if (!r.ok || !Array.isArray(data)) throw new Error(data?.error ?? `Sessions request failed (${r.status})`)
