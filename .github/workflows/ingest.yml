@@ -69,7 +69,9 @@ jobs:
 
   train:
     needs: ingest
-    if: needs.ingest.outputs.new_sessions == 'true' || inputs.force_train
+    # Runs even when ingest failed: auto_ingest still writes new_sessions when it
+    # only fails over a stuck session, so what did land gets trained on.
+    if: ${{ !cancelled() && (needs.ingest.outputs.new_sessions == 'true' || inputs.force_train) }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
