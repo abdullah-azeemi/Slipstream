@@ -73,7 +73,7 @@ jobs:
     # only fails over a stuck session, so what did land gets trained on.
     if: ${{ !cancelled() && (needs.ingest.outputs.new_sessions == 'true' || inputs.force_train) }}
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 75
     env:
       FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
     steps:
