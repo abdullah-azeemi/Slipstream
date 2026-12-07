@@ -110,3 +110,50 @@
 .an-warnings li[data-severity='error'] { border-color: #e5b5af; background: #fbeeec; color: #8a3b32; }
 .an-warnings b { font-size: 10.5px; text-transform: uppercase; letter-spacing: .06em; }
 .an-badge { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 999px; background: #fdf0cf; font-size: 11px; color: #7a5b0c; white-space: nowrap; }
+
+/* Reasoning trace: steps folded under one line, titles in the tense of their state. */
+.an-trace { --an-teal: #3d7f8a; --an-ink: #1f2a2e; --an-muted: #8a9498; --an-ok: #4c9a6a; --an-err: #b4473c; font-size: 13px; }
+.an-trace summary { list-style: none; cursor: pointer; }
+.an-trace summary::-webkit-details-marker { display: none; }
+.an-trace ul { margin: 0; padding: 0; list-style: none; }
+.an-tr-line { display: flex; align-items: center; gap: 8px; min-height: 30px; padding: 4px 6px; border-radius: 6px; color: var(--an-ink); }
+summary.an-tr-line:hover { background: #f1f5f5; }
+summary.an-tr-line:focus-visible { outline: 2px solid var(--an-teal); outline-offset: 1px; }
+.an-tr-icon { flex: none; color: var(--an-ok); }
+.an-tr-line[data-state='running'] .an-tr-icon { color: var(--an-teal); }
+.an-tr-line[data-state='error'] .an-tr-icon, .an-tr-line[data-state='error'] .an-tr-title { color: var(--an-err); }
+.an-tr-spin { animation: anSpin 1s linear infinite; }
+@keyframes anSpin { to { transform: rotate(360deg); } }
+.an-tr-title { flex: none; font-weight: 500; white-space: nowrap; }
+.an-tr-line[data-state='running'] .an-tr-title {
+  background: linear-gradient(90deg, var(--an-ink) 0%, var(--an-ink) 40%, #9fc3c9 50%, var(--an-ink) 60%, var(--an-ink) 100%);
+  background-size: 250% 100%; -webkit-background-clip: text; background-clip: text; color: transparent;
+  animation: anShimmer 1.8s linear infinite;
+}
+@keyframes anShimmer { from { background-position: 100% 0; } to { background-position: -150% 0; } }
+.an-tr-detail { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--an-muted); }
+.an-tr-line[data-state='error'] .an-tr-detail { color: #a1645d; }
+.an-tr-end { margin-left: auto; display: flex; flex: none; align-items: center; gap: 8px; }
+.an-tr-meta { flex: none; font-family: var(--font-geist-mono), ui-monospace, monospace; font-size: 11px; color: var(--an-muted); }
+.an-tr-chevron { flex: none; color: var(--an-muted); transition: transform .15s; }
+details[open] > summary .an-tr-chevron { transform: rotate(90deg); }
+.an-tr-summary { font-size: 13.5px; }
+.an-tr-note { margin: 4px 0 0 28px; font-size: 13px; color: var(--an-muted); }
+.an-tr-rounds { margin: 4px 0 0 13px; padding-left: 12px; border-left: 1px solid #dfe4e3; }
+.an-tr-round + .an-tr-round { margin-top: 10px; }
+.an-tr-turn { margin: 4px 0 2px 6px; font-family: var(--font-geist-mono), ui-monospace, monospace; font-size: 10px; letter-spacing: .06em; text-transform: uppercase; color: #a3adb0; }
+.an-tr-thought { margin: 2px 6px 4px; font-size: 12.5px; line-height: 1.45; color: #4a5f65; }
+.an-tr-body { margin: 2px 0 8px 28px; }
+.an-tr-out { max-height: 180px; overflow: auto; margin: 0; padding: 8px 10px; border-radius: 6px; background: #f4f5f2; font-family: var(--font-geist-mono), ui-monospace, monospace; font-size: 11px; line-height: 1.5; color: #46545a; white-space: pre; }
+.an-tr-inspect { margin-top: 6px; font-size: 12px; color: var(--an-teal); }
+.an-tr-inspect:hover { text-decoration: underline; }
+.an-tr-stack { padding: 8px 10px; border-radius: 6px; background: #fbeeec; font-family: var(--font-geist-mono), ui-monospace, monospace; font-size: 11px; line-height: 1.55; color: #6b3a34; }
+.an-tr-stack-msg { margin: 0 0 4px; font-weight: 600; color: var(--an-err); white-space: pre-wrap; }
+.an-tr-stack li { padding-left: 10px; }
+.an-tr-frames { margin-top: 4px; }
+.an-tr-frames summary { color: #9a7a75; }
+.an-tr-frames li { color: #9a7a75; }
+@media (prefers-reduced-motion: reduce) {
+  .an-tr-spin, .an-tr-line[data-state='running'] .an-tr-title { animation: none; }
+  .an-tr-line[data-state='running'] .an-tr-title { color: var(--an-ink); background: none; }
+}
