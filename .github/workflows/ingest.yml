@@ -16,7 +16,12 @@ on:
   schedule:
     # Every Monday 06:00 UTC, after a typical race weekend.
     - cron: "0 6 * * 1"
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      force_train:
+        description: "Retrain even when ingest found no new sessions"
+        type: boolean
+        default: false
 
 concurrency:
   group: ingest-train
@@ -64,7 +69,7 @@ jobs:
 
   train:
     needs: ingest
-    if: needs.ingest.outputs.new_sessions == 'true'
+    if: needs.ingest.outputs.new_sessions == 'true' || inputs.force_train
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
@@ -75,10 +80,17 @@ jobs:
       - name: Install flyctl
         uses: superfly/flyctl-actions/setup-flyctl@master
 
-      # Wakes the machine (scale-to-zero aware), trains on the /data volume,
-      # then lets it fall back asleep. Secrets + volume come from the machine.
+      # Trains on the /data volume; secrets + volume come from the machine.
+      # The machine scales to zero and `ssh console` cannot start it, so an HTTP
+      # request wakes it first, and a ping every minute keeps auto-stop away
+      # (ssh traffic does not count) until training ends.
       - name: Retrain model on Fly
         run: |
+          for i in $(seq 1 20); do
+            curl -fsS --max-time 30 https://pitwall-api.fly.dev/health >/dev/null && break
+            sleep 6
+          done
+          (while true; do curl -fsS --max-time 30 https://pitwall-api.fly.dev/health >/dev/null || true; sleep 60; done) &
           flyctl ssh console \
             --app pitwall-api \
             --command "/app/.venv/bin/python -m ml.train"
