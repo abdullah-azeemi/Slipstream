@@ -82,20 +82,29 @@ jobs:
       - name: Install flyctl
         uses: superfly/flyctl-actions/setup-flyctl@master
 
-      # Trains on the /data volume; secrets + volume come from the machine.
-      # The machine scales to zero and `ssh console` cannot start it, so an HTTP
-      # request wakes it first, and a ping every minute keeps auto-stop away
-      # (ssh traffic does not count) until training ends.
-      - name: Retrain model on Fly
+      # The machine scales to zero: `ssh console` cannot start it, and the proxy
+      # stops it mid-training because ssh is not HTTP traffic (pings don't help).
+      # Turn auto-stop off for the run, wake it over HTTP, train on the /data
+      # volume, then hand it back to auto-stop.
+      - name: Keep the machine up for training
         run: |
+          id=$(flyctl machine list --app pitwall-api --json | jq -r '.[0].id')
+          echo "MACHINE_ID=$id" >> "$GITHUB_ENV"
+          flyctl machine update "$id" --app pitwall-api --autostop=off --yes
           for i in $(seq 1 20); do
             curl -fsS --max-time 30 https://pitwall-api.fly.dev/health >/dev/null && break
             sleep 6
           done
-          (while true; do curl -fsS --max-time 30 https://pitwall-api.fly.dev/health >/dev/null || true; sleep 60; done) &
+
+      - name: Retrain model on Fly
+        run: |
           flyctl ssh console \
             --app pitwall-api \
             --command "/app/.venv/bin/python -m ml.train"
+
+      - name: Let the machine sleep again
+        if: always() && env.MACHINE_ID != ''
+        run: flyctl machine update "$MACHINE_ID" --app pitwall-api --autostop=stop --yes
 
   # Posts the outcome to Slack. Needs the SLACK_WEBHOOK_URL secret; skipped quietly without it.
   notify:
