@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="330" viewBox="0 0 760 330" role="img" aria-labelledby="t d" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif"><title id="t">The run graph for the Hamilton and Russell demo</title><desc id="d">The question leads to find_sessions in turn 1. Turn 2 runs race_summary, load_laps for Hamilton, load_laps for Russell and load_context in parallel. Turn 3 runs one Python script, which leads to the answer. Every step of a turn is joined to every step of the turn before.</desc>
+<rect width="100%" height="100%" fill="#ffffff"/>
+<g font-size="11.5" fill="#6b7478" text-anchor="middle" letter-spacing=".04em">
+<text x="80" y="34">QUESTION</text><text x="240" y="34">TURN 1</text><text x="405" y="34">TURN 2 · 4 IN PARALLEL</text><text x="570" y="34">TURN 3</text><text x="700" y="34">ANSWER</text>
+</g>
+<g stroke="#9fb9c0" stroke-width="1.5" fill="none">
+<path d="M140 178H180"/>
+<path d="M300 178C320 178 320 88 340 88"/><path d="M300 178C320 178 320 148 340 148"/><path d="M300 178C320 178 320 208 340 208"/><path d="M300 178C320 178 320 268 340 268"/>
+<path d="M470 88C490 88 490 178 510 178"/><path d="M470 148C490 148 490 178 510 178"/><path d="M470 208C490 208 490 178 510 178"/><path d="M470 268C490 268 490 178 510 178"/>
+<path d="M630 178H660"/>
+</g>
+<g font-size="12" fill="#1f2a2e">
+<rect x="20" y="158" width="120" height="40" rx="8" fill="#f7f8f6" stroke="#b9bfbb"/><text x="80" y="182" text-anchor="middle">HAM vs RUS, lap 38</text>
+<rect x="180" y="158" width="120" height="40" rx="8" fill="#ffffff" stroke="#3d7f8a"/><text x="240" y="182" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="11.5">find_sessions</text>
+<g font-family="ui-monospace, Menlo, monospace" font-size="11.5" text-anchor="middle">
+<rect x="340" y="68" width="130" height="40" rx="8" fill="#ffffff" stroke="#3d7f8a"/><text x="405" y="92">race_summary</text>
+<rect x="340" y="128" width="130" height="40" rx="8" fill="#ffffff" stroke="#3d7f8a"/><text x="405" y="152">load_laps HAM</text>
+<rect x="340" y="188" width="130" height="40" rx="8" fill="#ffffff" stroke="#3d7f8a"/><text x="405" y="212">load_laps RUS</text>
+<rect x="340" y="248" width="130" height="40" rx="8" fill="#ffffff" stroke="#3d7f8a"/><text x="405" y="272">load_context</text>
+<rect x="510" y="158" width="120" height="40" rx="8" fill="#1f2a2e" stroke="#1f2a2e"/><text x="570" y="182" fill="#ffffff">run_python</text>
+</g>
+<rect x="660" y="158" width="80" height="40" rx="8" fill="#eef5f6" stroke="#3d7f8a"/><text x="700" y="182" text-anchor="middle">P3 vs P7</text>
+</g>
+<text x="380" y="318" font-size="12" fill="#6b7478" text-anchor="middle">An edge means "issued after", not "read the output of". The loop does not know which file a script opened.</text>
+</svg>
