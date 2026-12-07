@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="680" viewBox="0 0 760 680" role="img" aria-labelledby="t d" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif"><title id="t">How a question moves through the Pitwall analyst</title><desc id="d">A question goes through prepare, a single model call, then facts, which is code. Simple questions get a one-call answer and a number check. Others get preloaded data, the agent loop and a number check. Both paths end in an answer and an event stream that drives the canvas and the trace.</desc>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#8a9498"/></marker></defs>
+<rect width="100%" height="100%" fill="#ffffff"/>
+<g font-size="12" fill="#4a5357">
+<rect x="560" y="20" width="14" height="14" rx="3" fill="#eef5f6" stroke="#3d7f8a"/><text x="582" y="31">model call</text>
+<rect x="660" y="20" width="14" height="14" rx="3" fill="#ffffff" stroke="#b9bfbb"/><text x="682" y="31">code</text>
+</g>
+<g stroke="#8a9498" stroke-width="1.5" fill="none" marker-end="url(#a)">
+<path d="M380 66V92"/><path d="M380 154V180"/>
+<path d="M330 242C300 262 200 262 190 296"/><path d="M430 242C460 262 560 262 570 296"/>
+<path d="M190 380V412"/><path d="M570 380V402"/><path d="M570 474V496"/>
+<path d="M190 474V598"/><path d="M570 568V598"/>
+</g>
+<path d="M340 346H414" stroke="#8a9498" stroke-width="1.5" stroke-dasharray="5 4" fill="none" marker-end="url(#a)"/>
+<g font-size="11.5" fill="#6b7478">
+<text x="40" y="262">result, unknown, or two</text><text x="40" y="276">drivers on one lap</text>
+<text x="545" y="268">everything else</text>
+<text x="348" y="326">not enough</text><text x="348" y="340">facts</text>
+</g>
+<rect x="280" y="24" width="200" height="42" rx="10" fill="#f7f8f6" stroke="#b9bfbb"/>
+<text x="380" y="50" font-size="14" text-anchor="middle" fill="#1f2a2e" font-weight="600">Question</text>
+<g font-size="12" fill="#4a5357">
+<rect x="180" y="96" width="400" height="58" rx="10" fill="#eef5f6" stroke="#3d7f8a"/>
+<text x="196" y="118" font-size="13.5" font-weight="600" fill="#1f2a2e">1 · prepare</text>
+<text x="196" y="138">One small call, no tools: category, race, session, drivers</text>
+<rect x="180" y="184" width="400" height="58" rx="10" fill="#ffffff" stroke="#b9bfbb"/>
+<text x="196" y="206" font-size="13.5" font-weight="600" fill="#1f2a2e">2 · facts</text>
+<text x="196" y="226">Find the session, check laps exist. Missing data: refuse.</text>
+<rect x="40" y="300" width="300" height="80" rx="10" fill="#eef5f6" stroke="#3d7f8a"/>
+<text x="56" y="322" font-size="13.5" font-weight="600" fill="#1f2a2e">3a · one-call answer</text>
+<text x="56" y="342">Code picks a race digest; one model</text>
+<text x="56" y="358">call answers from it, or says</text>
+<text x="56" y="374">NEED_AGENT</text>
+<rect x="40" y="416" width="300" height="58" rx="10" fill="#ffffff" stroke="#b9bfbb"/>
+<text x="56" y="438" font-size="13.5" font-weight="600" fill="#1f2a2e">number check</text>
+<text x="56" y="458">Any untraced number sends it to the agent</text>
+<rect x="420" y="300" width="300" height="80" rx="10" fill="#ffffff" stroke="#b9bfbb"/>
+<text x="436" y="322" font-size="13.5" font-weight="600" fill="#1f2a2e">3b · preload and data checks</text>
+<text x="436" y="342">race_summary, load_laps per driver and</text>
+<text x="436" y="358">load_context run in parallel; checks</text>
+<text x="436" y="374">add warnings</text>
+<rect x="420" y="406" width="300" height="68" rx="10" fill="#eef5f6" stroke="#3d7f8a"/>
+<text x="436" y="428" font-size="13.5" font-weight="600" fill="#1f2a2e">4 · agent loop</text>
+<text x="436" y="448">Model picks tools, run_python in a sandbox.</text>
+<text x="436" y="464">At most 10 turns, $0.03, 150 s</text>
+<rect x="420" y="500" width="300" height="68" rx="10" fill="#ffffff" stroke="#b9bfbb"/>
+<text x="436" y="522" font-size="13.5" font-weight="600" fill="#1f2a2e">5 · number check</text>
+<text x="436" y="542">Every number must be in tool output.</text>
+<text x="436" y="558">One revision, then marked unverified</text>
+<rect x="40" y="602" width="680" height="54" rx="10" fill="#f7f8f6" stroke="#b9bfbb"/>
+<text x="380" y="625" font-size="13.5" text-anchor="middle" font-weight="600" fill="#1f2a2e">Answer, plus every step as an event</text>
+<text x="380" y="644" text-anchor="middle">The same events drive the live canvas, the stored run and the replay</text>
+</g>
+</svg>
