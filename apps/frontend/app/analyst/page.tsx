@@ -10,13 +10,22 @@ import { API_URL } from '@/lib/api'
 import { reduceEvents } from '@/lib/analyst-graph'
 import { streamAnalyst } from '@/lib/analyst-stream'
 import type { AnalystEvent, AnalystRunDetail, AnalystRunSummary } from '@/types/analyst'
+import type { UsageInfo } from '@/types/agent'
 
 const EXAMPLES = [
   'How bad was Hamilton’s tyre degradation at the 2026 Singapore Grand Prix?',
   'What was the green-flag pit loss at the 2026 Spanish Grand Prix, and who lost the most?',
 ]
 
-const CHAT_LIMIT = 3
+const DEFAULT_CHAT_LIMIT = 3
+
+/** Chats older than the limit, or an admin account, can put the count above the limit. */
+function chatsLabel(count: number, limit: number | null) {
+  const chats = `${count} ${count === 1 ? 'chat' : 'chats'}`
+  if (limit == null) return chats
+  if (count > limit) return `${chats}, limit ${limit}. Delete one to start a new chat.`
+  return `${count} of ${limit} chats used`
+}
 
 export default function AnalystPage() {
   const { getToken } = useAuth()
@@ -30,6 +39,8 @@ export default function AnalystPage() {
   const [history, setHistory] = useState<AnalystRunSummary[]>([])
   const [conversationId, setConversationId] = useState<number | null>(null)
   const [chatCount, setChatCount] = useState(0)
+  // null means this account has no chat limit
+  const [chatLimit, setChatLimit] = useState<number | null>(DEFAULT_CHAT_LIMIT)
   const abort = useRef<AbortController | null>(null)
 
   const events = mode === 'live' ? live : replay.events
@@ -54,6 +65,12 @@ export default function AnalystPage() {
   }, [authedFetch])
 
   const loadChats = useCallback(async () => {
+    try {
+      const usage = (await authedFetch('/api/v1/agent/usage')) as UsageInfo
+      if (usage.chat_limit !== undefined) setChatLimit(usage.chat_limit)
+    } catch {
+      // keep the default limit; the server enforces the real one
+    }
     try {
       setChatCount((await authedFetch('/api/v1/agent/conversations')).length)
     } catch {
@@ -177,11 +194,9 @@ export default function AnalystPage() {
           >
             {error && <p className="mb-2 text-sm text-[#8a3b32]">{error}</p>}
             <div className="mb-2 flex items-center justify-between text-[12px] text-[#5a6a6e]">
-              <span>
-                {chatCount} of {CHAT_LIMIT} chats used
-              </span>
+              <span>{chatsLabel(chatCount, chatLimit)}</span>
               <span className="flex gap-3">
-                <button type="button" onClick={newChat} disabled={busy || conversationId == null || chatCount >= CHAT_LIMIT} className="disabled:opacity-40">
+                <button type="button" onClick={newChat} disabled={busy || conversationId == null || (chatLimit != null && chatCount >= chatLimit)} className="disabled:opacity-40">
                   New chat
                 </button>
                 {conversationId != null && (
