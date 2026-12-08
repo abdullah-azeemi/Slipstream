@@ -28,7 +28,9 @@ primary_region = 'sin'
   force_https = true
   auto_stop_machines = 'stop'
   auto_start_machines = true
-  min_machines_running = 0
+  # Kept awake for launch week so the first visitor skips the ~9 s cold start.
+  # fly-sleep-after-launch.yml sets this back to 0 on 13 December 2026.
+  min_machines_running = 1
   processes = ['app']
 
   [http_service.concurrency]
