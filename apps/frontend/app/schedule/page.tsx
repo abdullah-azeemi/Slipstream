@@ -43,7 +43,8 @@ const STATUS_LABEL: Record<string, string> = { past: 'Completed', live: 'This we
 
 export default async function SchedulePage() {
   const [next, schedule] = await Promise.all([
-    fetch(`${BASE}/api/v1/schedule/next-race`, { next: { revalidate: 30 } })
+    // no-store: a cached 200 would outlive the 404 that ends the season
+    fetch(`${BASE}/api/v1/schedule/next-race`, { cache: 'no-store' })
       .then(r => (r.ok ? (r.json() as Promise<NextRaceResponse>) : null))
       .catch(() => null),
     fetch(`${BASE}/api/v1/schedule/current`, { next: { revalidate: 60 } })

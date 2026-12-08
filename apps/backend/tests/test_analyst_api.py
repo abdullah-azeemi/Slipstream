@@ -193,6 +193,18 @@ def test_deleting_a_chat_frees_a_slot_but_keeps_usage(client, monkeypatch):
     assert convs[0] not in [c["id"] for c in listed]
 
 
+def test_usage_reports_chat_limit(client, monkeypatch):
+    monkeypatch.setattr(settings, "agent_max_conversations", 3)
+    assert client.get("/api/v1/agent/usage").get_json()["chat_limit"] == 3
+
+
+def test_usage_reports_no_chat_limit_for_admins(client, monkeypatch):
+    from backend.api.v1 import agent as agent_api
+
+    monkeypatch.setattr(agent_api, "_is_admin", lambda _uid: True)
+    assert client.get("/api/v1/agent/usage").get_json()["chat_limit"] is None
+
+
 def test_cannot_continue_a_deleted_chat(client, monkeypatch):
     monkeypatch.setattr(settings, "agent_free_daily_limit", 99)
     conv = _saved(_ask(client))["conversation_id"]

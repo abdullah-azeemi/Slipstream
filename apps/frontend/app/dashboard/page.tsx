@@ -24,11 +24,12 @@ const BASE = (process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:8000').replac
 
 type Result<T> = { ok: true; data: T } | { ok: false; status?: number }
 
+/** revalidate 0 skips the data cache, for answers that can turn into a 404. */
 async function load<T>(path: string, token?: string, revalidate = 60): Promise<Result<T>> {
   try {
     const res = await fetch(`${BASE}${path}`, {
       headers: token ? { Authorization: `Bearer ${token}` } : {},
-      next: { revalidate },
+      ...(revalidate === 0 ? { cache: 'no-store' as const } : { next: { revalidate } }),
     })
     if (!res.ok) return { ok: false, status: res.status }
     return { ok: true, data: (await res.json()) as T }
@@ -75,7 +76,9 @@ export default async function DashboardPage() {
   const token = (await getToken()) ?? undefined
 
   const [next, sessions, drivers, constructors, convos, user] = await Promise.all([
-    load<NextRace>('/api/v1/schedule/next-race', undefined, 30),
+    // Next only caches 200s, so after the last race the 404 never replaced the cached
+    // "next session" and the card kept showing a finished race. Always ask fresh.
+    load<NextRace>('/api/v1/schedule/next-race', undefined, 0),
     load<SessionRow[]>('/api/v1/sessions', token, 120),
     load<StandingsPayload<DriverStanding>>(`/api/v1/standings/drivers?year=${year}`, token, 300),
     load<StandingsPayload<ConstructorStanding>>(`/api/v1/standings/constructors?year=${year}`, token, 300),

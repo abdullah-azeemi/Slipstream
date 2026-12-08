@@ -136,6 +136,8 @@ export interface UsageInfo {
   cost_usd_today?: number
   cost_limit_usd?: number
   remaining_cost_usd?: number
+  /** Chats an account may keep; null when the account has no limit (admins). */
+  chat_limit?: number | null
 }
 export interface AdminStats {
   total_runs: number

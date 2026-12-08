@@ -314,8 +314,12 @@ def delete_conversation(conv_id: int):
 
 @agent_bp.get("/agent/usage")
 def get_usage():
-    """Returns the authenticated users daily usage summary"""
+    """Returns the authenticated users daily usage summary and chat allowance"""
     summary = persistence.get_usage_summary(g.clerk_user_id)
+    # admins have no chat limit, so the UI must not show "7 of 3"
+    summary["chat_limit"] = (
+        None if _is_admin(g.clerk_user_id) else settings.agent_max_conversations
+    )
     return jsonify(summary)
 
 

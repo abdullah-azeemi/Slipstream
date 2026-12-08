@@ -723,6 +723,24 @@
 .lp .chip.on { color: var(--lp-text); font-weight: 600; border-width: 2px; padding: calc(var(--sp-50) - 1px) calc(var(--sp-100) - 1px); }
 .lp .chip:disabled { opacity: 0.38; cursor: not-allowed; }
 .lp .chip .dot { width: 8px; height: 8px; border-radius: 9999px; }
+/* On a phone the driver chips wrapped one per line beside the segment toggle,
+   so the sticky bar grew taller than the screen and covered every chart.
+   Stack the bar and keep the chips on one row that scrolls sideways. */
+@media (max-width: 768px) {
+  .lp .tel-bar { flex-direction: column; align-items: flex-start; gap: var(--sp-100); padding: var(--sp-100); }
+  .lp .tel-drivers {
+    flex: none;
+    flex-wrap: nowrap;
+    width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+    overscroll-behavior-x: contain;
+    padding-bottom: 2px;
+  }
+  .lp .tel-drivers::-webkit-scrollbar { display: none; }
+  .lp .tel-drivers > * { flex: none; }
+  .lp .tel-drivers > .caption-4 { padding-left: var(--sp-100); }
+}
 .lp .tab:disabled { opacity: 0.38; cursor: not-allowed; }
 
 .lp .tel-filters { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-200); margin-bottom: var(--sp-300); }
