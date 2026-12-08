@@ -168,6 +168,31 @@ def sum_cost_today(clerk_user_id: str) -> float:
         )
 
 
+def sum_site_cost_today() -> float:
+    """Model spend in USD across every user since midnight, agent and analyst runs together."""
+    with extensions.engine.connect() as conn:
+        return float(
+            conn.execute(
+                text(
+                    """
+                    SELECT
+                      (SELECT COALESCE(SUM(cost_estimate_usd), 0) FROM agent_runs
+                        WHERE started_at >= date_trunc('day', NOW()))
+                    + (SELECT COALESCE(SUM(cost_usd), 0) FROM analyst_runs
+                        WHERE created_at >= date_trunc('day', NOW()))
+                    """
+                )
+            ).scalar_one()
+            or 0.0
+        )
+
+
+def site_budget_spent() -> bool:
+    """True once today's spend across all users reaches the site cap."""
+    cap = settings.agent_site_daily_cost_usd
+    return cap > 0 and sum_site_cost_today() >= cap
+
+
 def get_usage_summary(clerk_user_id: str) -> dict:
     """Return { used, limit, remaining } for the current day."""
     used = count_runs_today(clerk_user_id)

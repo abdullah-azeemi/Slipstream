@@ -4,11 +4,18 @@ import { geist } from '@/components/landing/font'
 import LandingNav from '@/components/landing/LandingNav'
 import LandingFooter from '@/components/landing/LandingFooter'
 import PostCard from '@/components/landing/PostCard'
-import { getAllPosts } from '@/lib/blog'
+import { DEFAULT_SHARE_IMAGE, getAllPosts } from '@/lib/blog'
 
 export const metadata: Metadata = {
   title: 'Blog | Slipstream',
   description: 'Build notes, race breakdowns and guides to the Pitwall agent from the Slipstream project.',
+  openGraph: {
+    title: 'Slipstream blog: notes from the pit wall',
+    description: 'Build notes, race breakdowns and guides to the Pitwall agent.',
+    type: 'website',
+    images: [DEFAULT_SHARE_IMAGE],
+  },
+  twitter: { card: 'summary_large_image' },
 }
 
 export default function BlogIndex() {

@@ -8,6 +8,7 @@ def test_under_both_limits_allowed(monkeypatch):
     monkeypatch.setattr(persistence, "sum_cost_today", lambda uid: 0.10)
     monkeypatch.setattr(settings, "agent_free_daily_limit", 10)
     monkeypatch.setattr(settings, "agent_free_daily_cost_usd", 0.50)
+    monkeypatch.setattr(persistence, "site_budget_spent", lambda: False)
     decision = rate_limit.check_limits("user")
     assert decision.rejected is False
 
@@ -38,3 +39,20 @@ def test_count_breach_checked_before_cost(monkeypatch):
     monkeypatch.setattr(settings, "agent_free_daily_cost_usd", 5.0)
     decision = rate_limit.check_limits("user")
     assert "question limit" in decision.error.lower()
+
+
+def test_site_budget_breach_rejected(monkeypatch):
+    monkeypatch.setattr(persistence, "count_runs_today", lambda uid: 0)
+    monkeypatch.setattr(persistence, "sum_cost_today", lambda uid: 0.0)
+    monkeypatch.setattr(persistence, "sum_site_cost_today", lambda: 3.0)
+    monkeypatch.setattr(settings, "agent_site_daily_cost_usd", 3.0)
+    decision = rate_limit.check_limits("user")
+    assert decision.rejected
+    assert "budget" in decision.error.lower()
+    assert decision.retry_after_seconds >= 1
+
+
+def test_site_budget_of_zero_is_off(monkeypatch):
+    monkeypatch.setattr(persistence, "sum_site_cost_today", lambda: 999.0)
+    monkeypatch.setattr(settings, "agent_site_daily_cost_usd", 0)
+    assert persistence.site_budget_spent() is False

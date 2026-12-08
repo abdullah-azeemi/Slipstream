@@ -5,6 +5,7 @@ date: 2026-12-08
 tag: Build notes
 kicker: BUILDING PITWALL 02 / HOW THE AGENT WORKS
 emphasis: Code picks the path, the model picks the steps.
+image: /blog/analyst/analyst-share.jpg
 ---
 
 Ask Pitwall "On lap 38 of the 2026 Singapore Grand Prix, compare Hamilton and Russell" and you get a table: Hamilton P3 on Softs that were 23 laps old, 97.221 s; Russell P7 on 38-lap-old Mediums, 99.400 s. Beside the answer is a graph of every step the agent took to get there, and a list you can open to read each step's output.

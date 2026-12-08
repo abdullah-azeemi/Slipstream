@@ -61,6 +61,9 @@ class Settings(CommonSettings):
     # Signing secret of the Clerk webhook endpoint (whsec_...); empty turns the route off.
     clerk_webhook_secret: str = ""
     agent_free_daily_cost_usd: float = 0.30
+    # Model spend across all users per day, old agent and analyst together.
+    # Admins are not stopped by it but their runs still count. 0 turns it off.
+    agent_site_daily_cost_usd: float = 3.0
     llm_breaker_failure_threshold: int = 3
     llm_breaker_open_timeout_seconds: int = 60
 
