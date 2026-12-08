@@ -140,6 +140,14 @@ def test_daily_limit_is_enforced(client, monkeypatch):
     assert second.status_code == 429 and "limit" in second.get_json()["error"]
 
 
+def test_site_budget_stops_every_user(client, monkeypatch):
+    # the scripted run costs 0.003, so one run uses up a 0.002 site budget
+    monkeypatch.setattr(settings, "agent_site_daily_cost_usd", 0.002)
+    assert _ask(client).status_code == 200
+    second = _ask(client)
+    assert second.status_code == 429 and "budget" in second.get_json()["error"]
+
+
 def test_model_failure_is_saved_as_an_error_run(client, monkeypatch):
     from backend.analyst.client import AnalystLLMError
 

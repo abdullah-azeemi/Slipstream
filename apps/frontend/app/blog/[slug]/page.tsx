@@ -9,7 +9,7 @@ import { geist } from '@/components/landing/font'
 import LandingNav from '@/components/landing/LandingNav'
 import LandingFooter from '@/components/landing/LandingFooter'
 import BlogChart from '@/components/blog/AlonsoCharts'
-import { formatDate, getAllPosts, getHeadings, getPost, slugify } from '@/lib/blog'
+import { formatDate, getAllPosts, getHeadings, getPost, shareImage, slugify } from '@/lib/blog'
 import { SITE_NAME, SITE_URL } from '@/lib/site'
 
 type Params = { params: Promise<{ slug: string }> }
@@ -25,7 +25,14 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
     title: `${post.title} | Slipstream`,
     description: post.summary,
     alternates: { canonical: `/blog/${post.slug}` },
-    openGraph: { title: post.title, description: post.summary, type: 'article', publishedTime: post.date },
+    openGraph: {
+      title: post.title,
+      description: post.summary,
+      type: 'article',
+      publishedTime: post.date,
+      images: [shareImage(post)],
+    },
+    twitter: { card: 'summary_large_image' },
   }
 }
 

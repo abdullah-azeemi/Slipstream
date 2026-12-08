@@ -15,6 +15,7 @@ from flask import Blueprint, Response, g, jsonify, stream_with_context
 from backend import auth, extensions
 from backend.agent import concurrency
 from backend.agent import persistence as agent_persistence
+from backend.agent.rate_limit import SITE_LIMIT_ERROR
 from backend.analyst import persistence
 from backend.analyst.client import ChatClient, OpenRouterClient
 from backend.analyst.loop import run_analyst
@@ -65,6 +66,8 @@ def _limit_error(clerk_user_id: str):
         return jsonify(
             {"error": "Daily usage cost limit reached. Try again tomorrow."}
         ), 429
+    if agent_persistence.site_budget_spent():
+        return jsonify({"error": SITE_LIMIT_ERROR}), 429
     return None
 
 

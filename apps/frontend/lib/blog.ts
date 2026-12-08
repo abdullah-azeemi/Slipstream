@@ -11,6 +11,8 @@ export interface PostMeta {
   kicker?: string
   /** A closing phrase of the title shown in italics. */
   emphasis?: string
+  /** Link preview image (1200x630 JPG or PNG) under public/. Posts without one use the site poster. */
+  image?: string
   readingMinutes: number
 }
 
@@ -39,6 +41,7 @@ export function parsePost(slug: string, raw: string): (Post & { draft: boolean }
     tag: data.tag ?? 'Notes',
     kicker: data.kicker,
     emphasis: data.emphasis,
+    image: data.image,
     draft: data.draft === 'true',
     readingMinutes: Math.max(1, Math.round(body.split(/\s+/).length / 220)),
     body,
@@ -54,6 +57,13 @@ export function getAllPosts(): Post[] {
     .map(f => parsePost(f.replace(/\.md$/, ''), fs.readFileSync(path.join(DIR, f), 'utf8')))
     .filter((p): p is Post & { draft: boolean } => p !== null && !p.draft)
     .sort((a, b) => b.date.localeCompare(a.date))
+}
+
+/** LinkedIn and X do not render WebP or SVG previews, so the fallback is a JPG. */
+export const DEFAULT_SHARE_IMAGE = { url: '/LandingPage3-poster.jpg', width: 1280, height: 720 }
+
+export function shareImage(post: PostMeta) {
+  return post.image ? { url: post.image, width: 1200, height: 630 } : DEFAULT_SHARE_IMAGE
 }
 
 export function getPost(slug: string): Post | null {

@@ -7,6 +7,11 @@ from backend.agent import persistence
 from backend.config import settings
 
 
+SITE_LIMIT_ERROR = (
+    "Pitwall has used its question budget for today. Try again tomorrow."
+)
+
+
 @dataclass(frozen=True)
 class LimitDecision:
     rejected: bool
@@ -34,6 +39,13 @@ def check_limits(clerk_user_id: str) -> LimitDecision:
         return LimitDecision(
             rejected=True,
             error="Daily usage cost limit reached. Try again tomorrow.",
+            retry_after_seconds=_seconds_until_midnight(),
+        )
+
+    if persistence.site_budget_spent():
+        return LimitDecision(
+            rejected=True,
+            error=SITE_LIMIT_ERROR,
             retry_after_seconds=_seconds_until_midnight(),
         )
 
