@@ -1,0 +1,72 @@
+# Launch week keeps one Fly machine always running (min_machines_running = 1).
+# On 13 December 2026 this sets it back to 0 so the machine sleeps when idle again,
+# commits that to main and deploys it. Run it by hand to do it earlier.
+name: Fly sleep after launch
+
+on:
+  schedule:
+    - cron: "0 16 13 12 *" # 13 Dec, 16:00 UTC (21:00 PKT)
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: deploy-backend
+  cancel-in-progress: false
+
+jobs:
+  sleep:
+    runs-on: ubuntu-latest
+    env:
+      FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+    steps:
+      # A yearly cron would fire again next December; only the 2026 run is wanted.
+      - name: Only in 2026
+        if: github.event_name == 'schedule'
+        run: |
+          if [ "$(date -u +%Y)" != "2026" ]; then
+            echo "Not 2026, nothing to do"; exit 1
+          fi
+
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Set min_machines_running back to 0
+        id: edit
+        run: |
+          sed -i 's/^  min_machines_running = 1$/  min_machines_running = 0/' fly.toml
+          sed -i '/Kept awake for launch week/d; /fly-sleep-after-launch.yml sets this back/d' fly.toml
+          if git diff --quiet fly.toml; then
+            echo "fly.toml already lets the machine sleep"
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            git diff fly.toml
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Commit to main
+        if: steps.edit.outputs.changed == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "chore(fly): let the machine sleep again after launch week"
+          git push origin HEAD:main
+
+      - name: Install flyctl
+        if: steps.edit.outputs.changed == 'true'
+        uses: superfly/flyctl-actions/setup-flyctl@master
+
+      - name: Deploy the new Fly config
+        if: steps.edit.outputs.changed == 'true'
+        run: flyctl deploy --remote-only -a pitwall-api
+
+      - name: Check the API is healthy
+        if: steps.edit.outputs.changed == 'true'
+        run: |
+          for i in 1 2 3 4 5 6; do
+            curl -fsS --max-time 30 https://pitwall-api.fly.dev/health && exit 0
+            sleep 10
+          done
+          exit 1
