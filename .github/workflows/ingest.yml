@@ -13,9 +13,10 @@ name: Ingest & Train
 #   FLY_API_TOKEN           from `fly tokens create org`
 
 on:
-  schedule:
-    # Every Monday 06:00 UTC, after a typical race weekend.
-    - cron: "0 6 * * 1"
+  # Weekly run is paused for the off-season. When racing resumes in March 2027,
+  # uncomment these lines (every Monday 06:00 UTC, after a race weekend).
+  # schedule:
+  #   - cron: "0 6 * * 1"
   workflow_dispatch:
     inputs:
       force_train:
